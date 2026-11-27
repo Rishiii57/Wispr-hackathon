@@ -1,180 +1,161 @@
-# Voice Reading Tutor
+# MYNAH: a voice reading tutor for Indian children
 
-A web app that listens to a child read a poem or short story aloud in **Gujarati, English or Hindi**, and helps the way a patient human tutor does:
+**Wispr × Scaler "Build for Bharat", Round 2 · Theme: Inclusive education · Team Vani AI**
 
-- it **highlights the child's place** in the text as they read,
-- it **says the next few words** when the child gets stuck,
-- it **goes back two or three words** when a word is read wrong or skipped ("Let's try that again… *little star*"),
-- and at the end it shows the parent **words read, words helped with, and words to practise**.
+Only 23.4% of Class 3 children in India can read a Class 2 text (ASER 2024). Children learn to read by reading aloud to someone who listens and corrects them, but teachers can't listen to every child every day, and many parents can't help with reading, especially in a second or third language.
 
-Built for Gnani.ai's Great Indian AI Internship Challenge 2026 on two Gnani models:
+**MYNAH is that listener.** A child from Nursery to Class 5 picks a poem or passage and reads it aloud in **Gujarati, Hindi or English**. MYNAH follows along word by word, helps when the child is stuck, corrects misreadings like a patient teacher, cheers them on, and gives parents and teachers a report of the words that were hard.
 
-| Gnani model | What it does here |
+The whole product is used by voice. Young children can't type, the skill being taught is reading aloud, and a parent who can't read can still sit beside the child and let MYNAH teach.
+
+## Quick start (no API keys needed)
+
+```bash
+docker compose up
+```
+
+Open **http://localhost:8000** in **Chrome or Edge**, pick a language and a text, press the big microphone and read aloud.
+
+- **With no keys**, the browser's own speech recognition listens, and MYNAH's voice comes from about 1,650 clips shipped in `cache/tts`, recorded with her real Sarvam voice.
+- **With a Sarvam key**, MYNAH listens with Sarvam's Indian-language speech model and can say anything live. Copy `.env.example` to `.env` and add `SARVAM_API_KEY`.
+- **No microphone?** Press **Demo reader**. A synthetic child voice (never a real child) reads, makes a mistake, gets stuck, says "I don't know this word", and MYNAH teaches it. This works without keys too.
+
+Without Docker, see [SETUP.md](SETUP.md) (Python 3.10+, about 10 minutes).
+
+## What a reading session looks like
+
+1. **Pick a text.** 25 texts: 13 traditional rhymes for Nursery, LKG and UKG, and 12 poems and passages for Classes 1 to 4, across the three languages. The library shows the easiest first.
+2. **MYNAH says hello.** For older children she names the text and says "your turn". For the youngest she reads each line first and the child says it after her (echo reading).
+3. **The child reads; MYNAH follows.** The word the child is on lights up as they say it.
+4. **Stuck?** After a pause that adapts to the child's own thinking time, MYNAH gives the next two or three words. Still stuck: she goes one word at a time and builds back up to the whole line. Silence is never a mistake.
+5. **A wrong or skipped word?** MYNAH says it correctly together with the two words before it, and the child restarts from there. The second time, she slows down to one word at a time. After three tries she moves on and keeps the word for later.
+6. **Lots of mistakes in one line?** MYNAH reads the whole line first, then the child reads it.
+7. **End of the text.** MYNAH practises the tricky words one by one, then the child reads the whole text again.
+8. **The report.** Words read alone, words MYNAH helped with, the words to practise (tap one to hear it), reading speed in words correct per minute, and a list of words MYNAH wasn't sure about, for a teacher to check.
+
+**The child can talk to MYNAH**, in any of the three languages:
+
+| The child says | MYNAH does |
 |---|---|
-| **Prisma v2.5** speech-to-text (streaming WebSocket) | Live transcript of the child, in `gu-IN`, `en-IN` or `hi-IN` |
-| **Timbre v3.0** text-to-speech (REST, voice *Lakshmi*) | Every greeting, prompt, practice word, whole-line demonstration, praise line and "Listen first" reading; cached so each phrase is paid for once |
+| "phir se", "again", "ફરીથી" | reads the line again, then the child |
+| "help", "madad", "મદદ" | gives the next words straight away |
+| "next", "aage", "આગળ" | moves to the next line (kept for later) |
+| "I'm tired", "bas", "થાકી ગયો" | takes a break; "chalo" or "let's go" resumes |
+| "I don't know this word", "it's too hard", "what is a nest?" | understands what the child means, answers warmly, and picks the right kind of help |
 
-## What we built, in simple words
+## A teacher's voice, not a robot's
 
-**Reading Buddy** is a website where a child reads a poem or story out loud, and a friendly owl called Buddy listens and teaches, like a kind school teacher sitting next to them.
+MYNAH never repeats one sentence all session. `backend/coach.py` holds about 27 moments she can speak in, each with 3 to 6 wordings per language, chosen so the same line never comes twice in a row. What she says depends on how the reading is going:
 
-**What a child sees and does**
-- Pick a language (Gujarati, Hindi or English) and a poem or story. There are 12 texts for Classes 1 to 4 and 13 short, traditional rhymes for Nursery, LKG and UKG.
-- Press the mic and start reading. The word the child is on lights up as they go.
-- All the pictures (Buddy the owl, the children, the scenes) are drawn in code, so nothing heavy has to download. A playful star-and-hand cursor and confetti make it fun, and these switch off for people who prefer less motion.
-- No microphone? Press **Demo reader** and watch a pretend child read, make a mistake and get helped.
+- **A fluent streak:** "Wow, you're reading so smoothly!" / "आज तो कमाल हो रहा है!"
+- **Reading fast and correctly:** "वाह, इतना तेज़ और इतना साफ़!" MYNAH measures the child's reading speed against grade-level benchmarks (around the NIPUN Bharat and ASER fluency bands).
+- **A comeback after a slip:** "देखा? हो गया ना!"
+- **Where we are:** "Halfway there!", "બસ થોડું જ બાકી!", "बस थोड़ा सा और!", "Last line!"
+- **Slips:** the first slip gets "Almost! Listen:"; a second slip on the same line gets a slower, gentler "No hurry. Listen carefully:".
+- **A child who is struggling** across several lines hears praise for every good line, to rebuild confidence.
+- **The finish** fits the reading: proud of a fast, clean read, proud of the effort after a hard one.
 
-**How Buddy teaches**
-- Buddy greets the child, says the poem's name, reads the first line, and says "Now it's your turn".
-- If the child goes quiet, Buddy waits, then gives the next two or three words, then reads the rest of the line. Being silent is never counted as a mistake.
-- If a word is wrong or skipped, Buddy practises just that word with the child. Then Buddy reads the whole line and the child says it again.
-- If one line goes wrong more than 10 times, Buddy kindly says "Leave this line, we should move on".
-- If the child says "stop" or "tired", Buddy offers a break.
-- At the end, the parent sees a summary: words read, words Buddy helped with, and words to practise.
+**Her tone changes too.** Each moment has a tone (cheerful, warm, gentle or calm) that becomes Sarvam Bulbul's pace, pitch and expressiveness: brighter for praise, slower and softer for corrections.
 
-**How it works inside**
-- The child's voice goes to **Gnani Prisma v2.5**, which turns speech into text as it is spoken.
-- A matcher compares that text with the poem and works out where the child is. It copes with re-reading, skipped words, filler sounds and spelling differences.
-- A rulebook (the tutor) decides what Buddy should do next.
-- **Gnani Timbre v3.0** turns Buddy's words into speech. Every phrase is saved after the first time, so credits are not used twice.
-- The mic is muted while Buddy talks, so Buddy never hears itself.
+**She doesn't talk over a child who is reading.** Praise between lines waits for a natural pause. A child who reads straight on without pausing still hears a quick one-word "वाह!" or "Super!", at most once every three lines.
 
-**How we checked that it works**
-- We made test readings with synthetic (computer) voices, never real children, covering clean reading, wrong words, skipped words and long pauses.
-- 42 automatic tests run with no cost. A replay tool re-runs saved results through the tutor for free. Results are in `eval/RESULTS.md`.
-- It followed the reader's place in 23 of 24 readings and caught 23 of 24 wrong or skipped words.
+## Listening carefully, correcting only when sure
 
-**Recent improvements**
-- Rhymes for the youngest children, with a library that shows the easiest texts first.
-- Buddy gives a short spoken hint when a text opens.
-- Waiting time before Buddy steps in now suits the child's level and adapts to how that child pauses.
-- The microphone button no longer pauses a session by accident.
-- The parent-consent pop-up was removed on the team's decision. The browser still asks for microphone permission.
+Wrong feedback discourages a child, so MYNAH tells real misreadings apart from mistakes the speech model makes:
 
-**Not done yet:** it has only been tested with synthetic voices, not real children. The Gujarati and Hindi text needs checking by a native-speaking teacher.
+- **A different word** ("मिलते" for "खिलते", "bike" for "kite") is a misreading, and she corrects it.
+- **A changed ending or vowel** (है / हैं, और / ओर, flower / flowers) is not accepted as the same word. If it could be the speech model mishearing (retroflex/dental, aspirated/plain, m/n, a nasal mark, vowel length), MYNAH asks once more without counting a mistake. Heard the same way again, she accepts it, says the word correctly once, and flags it for the teacher.
+- **Word-by-word practice needs every word, in order.** A child who pauses between two words ("पीछे … एक") has the parts joined.
+- **Noise, fillers ("umm", "अ"), quick self-corrections, and speech over MYNAH's own voice** never count as mistakes.
 
-## Run it
+## Voice stack, and what happens if a service fails
 
-**Quickest: Docker, no keys needed.** `docker compose up`, then open http://localhost:8000. With no keys the browser listens (use Chrome or Edge) and MYNAH's voice comes from the clips shipped in `cache/tts`. Add a Sarvam key to `.env` (see `.env.example`) for live Sarvam speech recognition and voice.
+| Job | Primary | Fallbacks |
+|---|---|---|
+| Hearing the child (speech-to-text) | **Sarvam Saaras v4** realtime streaming in *verbatim* mode, which writes what the child actually said, without auto-correcting a misreading. Word-by-word partial transcripts drive the live highlight. | Gnani Prisma v2.5 streaming → the browser's own speech recognition (no key) |
+| MYNAH's voice (text-to-speech) | **Sarvam Bulbul v4** child-friendly voices (`nupur_en_kids`, `ritu_hi_kids`, `pooja_gu_conversational`), with a tone per moment | Gnani Timbre v3.0 → clips shipped in `cache/tts` → the browser's own voice |
+| Understanding off-text speech | **Sarvam `sarvam-105b-conversations`** (~0.4 s): intent, kind of help, and a short warm reply in the child's language | Keyword rules in English, Hindi and Gujarati |
 
-**Setting it up on a new computer (Mac, Windows or Linux)? Follow [SETUP.md](SETUP.md).** The short version for macOS/Linux, with Python 3.10+:
-
-```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-```
-
-```bash
-cp .env.example .env   # then put your Gnani API key in .env
-```
-
-```bash
-.venv/bin/uvicorn backend.main:app --port 8765
-```
-
-Open http://localhost:8765, pick a language and a text, press **Start reading** and read aloud. Use headphones or speakers at a normal volume. The microphone is muted while the tutor speaks, so the tutor never hears itself.
-
-The browser asks for microphone permission the first time.
-
-No microphone handy? Press **Demo reader**. An interactive synthetic child (the Timbre voice "Riyaa", never a real child) reads with one scripted wrong word and one mid-line stop. It also answers Buddy: it says the practice word, then re-reads the line. Its audio goes through the same Prisma → tutor → Timbre pipeline, so you can watch the whole teaching loop.
+Providers are picked automatically from the keys present (`STT_PROVIDER` / `TTS_PROVIDER` can force one). Every clip is cached by text, voice and tone, so each line is paid for once. If a provider is down or out of credit, MYNAH falls back to the next one and the session keeps going.
 
 ## How it works
 
 ```
-Browser mic ──16 kHz PCM16, 1024-byte frames──▶ FastAPI /ws/session ──▶ Prisma v2.5 streaming STT
-                                                    │  speech_start / transcript events
-                                                    ▼
-                                       aligner  ──▶  tutor rules  ──▶  "say" actions
-                                       (where is      (stall, wrong,     │
-                                        the child?)    skip, praise)     ▼
-Browser ◀── highlight state + cached Timbre clips ◀── Timbre TTS (disk cache)
+Browser mic ──16 kHz PCM──▶ FastAPI /ws/session ──▶ Sarvam / Gnani streaming STT  (or browser STT, text only)
+                                  │  speech_start · partial · final transcript
+                                  ▼
+                 aligner ──▶ tutor (teaching state machine) ──▶ coach (what to say, which tone)
+                 where is      stall · slip · re-check ·              │
+                 the child?    commands · speed · round 2             ▼
+Browser ◀── live highlight + state + MYNAH's clips ◀── Sarvam / Gnani TTS (disk cache)
 ```
 
-- **`backend/normalize.py`**: normalises both sides before matching. English: case, punctuation, digits to words. Gujarati and Hindi: nukta, chandrabindu/anusvara, ZWJ, danda. A *loose* key also folds vowel length and nasal marks, and words sharing a stem count as close enough.
-- **`backend/aligner.py`**: a small semi-global edit-distance alignment of each transcript segment against the next few expected words. It allows re-reading (going back is free-ish), skipped words (affine gaps), extra words and fillers, and words the speech model wrote together or apart ("પતંગલાલને" = "પતંગ લાલ ને").
-- **`backend/tutor.py`**: Buddy the reading teacher, an explicit state machine following the Reading Buddy teaching spec. It is clock-injected, so the same code runs live and in offline replay:
-
-| Situation | Detected by | Buddy does |
-|---|---|---|
-| Session start | the mic goes live | "Hello! Welcome to Reading Buddy!", names the poem, reads the opening line, "Now it's your turn. Read it with me!" |
-| Reading correctly | words match | highlights silently; short praise at the end of a verse |
-| Stuck mid-line | no speech for 2 s after the child stops (4 s at a line start) | "Listen…" + the next 2–3 words as a phrase (never past a comma) |
-| Still stuck | 3.5 s more | reads the rest of the line, "Now you try!" |
-| Still silent | 3.5 s more | "Take your time. I'm here to help." then waits. Silence is never a mistake |
-| Line finished with wrong or skipped words | strict matching of every word in the line | **word practice**: "Let's practise this word together." + the word alone; retries are the word alone; "Yes! Very nice!" between words |
-| All practice words right | | reads the complete original line, "Now you say the whole line."; the line is checked again |
-| Line read right again | | "Wonderful! Let's move to the next line." |
-| More than 10 confirmed mistakes on a line | per-line counter | "That's okay! Leave this line. We should move on." Named again at the end and in the parent summary |
-| Unclear transcript | under half the segment matches the text | "I didn't quite hear that. Can you read it again?" Not a mistake; at most once per 10 s |
-| Child asks to stop | "stop", "tired", "बस", "થાકી ગયો" | "That's okay. We can take a little break." and the session pauses |
-| Re-reads / restarts | the transcript jumps back | follows the child |
-
-**What counts as a mistake:** a confirmed wrong or skipped word in a reading, or a wrong attempt at a practice word. Silence, noise, unclear transcripts, fillers ("umm", "अ", "અ"), quick self-corrections, and speech that overlapped Buddy's own voice never count.
-
-**Strict matching** accepts only spelling and script variants that come from the speech model, not near-misses: case, punctuation, nukta, anusvara, vowel length, words written together ("પતંગલાલને"), and known Prisma mishearings. `content/stt_aliases.json` lists those mishearings, learned by `eval/build_aliases.py` from correct synthetic readings, for example "aunt" for "ant". In word practice, the same close-sounding form heard three times in a row is accepted as how the speech model hears that child. A different word, such as "bike" for "kite", never passes.
-
-- **`backend/main.py`**: the FastAPI app. It proxies audio to Prisma (keeping the API key server-side), runs the engine and a 100 ms ticker for stall timing, and turns `say` actions into cached Timbre clips: phrases, the poem title, single practice words (slower) and whole lines. It pre-fetches what Buddy may say next. Nothing about a session is written to disk unless `SAVE_SESSIONS=1` is set, for team test rounds with consenting readers.
-- **`frontend/`** ("Reading Buddy"): plain HTML/CSS/JS with no build step or dependencies.
-  - `app.js`: hash-routed screens (home → language → library → reader → summary, plus About), the mic pipeline (an AudioWorklet and a streaming resampler to 16 kHz PCM16), tutor clip playback through Web Audio, the animated word marker, progress, pause/resume, and the parent summary built from the real session data.
-  - `art.js`: every illustration as hand-built SVG, so there are no image files: Buddy the owl with idle, listening, hearing, talking, happy and sleepy expressions; the children; a scene per story; the language cards; the hero.
-  - `cursor.js`: the playful cursor (a smiling star, and a cartoon hand over buttons) with a sparkle trail and click bursts. It runs only on fine-pointer devices and only after it has initialised, so the system cursor is always the fallback. Text fields and selectable text keep the I-beam, and touch screens get tap ripples instead.
-  - Reduced-motion settings switch off the confetti, trails and looping animations.
-- **`content/*.json`**: 12 self-written texts (4 per language, grades 1–4), split into stanzas and lines.
+- **`backend/tutor.py`**: the teaching engine, an explicit state machine with every rule in `TutorConfig` (`TutorConfig.mynah()` is the product's setting). It takes the clock as an input, so the same code runs live, in tests and in offline replay.
+- **`backend/coach.py`**: MYNAH's varied wordings, tones and the rules for picking them.
+- **`backend/aligner.py`, `backend/normalize.py`**: line up each transcript with the text. They handle re-reading, skips, fillers, words written together or apart, and spelling variants in Devanagari and Gujarati script. They also tell sound-alike speech-model confusions apart from real misreadings.
+- **`backend/understand.py`**: what the child meant when they said something that isn't the text.
+- **`backend/voice.py`**: the swappable speech providers behind one event format.
+- **`backend/main.py`**: the FastAPI app. It runs the session socket, keeps API keys on the server, pre-fetches what MYNAH may say next, and limits sessions per user.
+- **`frontend/`**: plain HTML, CSS and JavaScript with no build step. It holds the mic pipeline, the live word highlight, and MYNAH the mynah bird and every illustration drawn in SVG code. A playful cursor and confetti switch off for people who prefer less motion.
+- **`content/*.json`**: the 25 texts, split into verses, lines and words.
 
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest -q        # 42 unit tests: normaliser, aligner, every teaching rule, two recorded live sessions (no API calls)
+.venv/bin/python -m pytest -q          # 101 tests, no API calls
 ```
 
-The synthetic test set follows the challenge's data rule: no real children's voices.
+The tests cover the matcher, every teaching rule, the coach's variety and timing, and the leniency cases, for example "फूल मिलते हैं" must not pass for "फूल खिलते हैं".
 
 ```bash
-.venv/bin/python -m eval.make_testset   # Timbre voices read every text: clean x2, wrong word, skipped word, mid-line stall, demo
+.venv/bin/python -m eval.mynah_replay  # MYNAH's rules on recorded readings, no API calls
 ```
 
-```bash
-.venv/bin/python -m eval.run_stt        # stream every reading through Prisma at real-time pace; record events
-```
+This replays real speech-model output (synthetic voices, never real children: clean readings, one wrong word, one skipped word, a long pause, and noisy stress tests) through MYNAH's rules:
 
-```bash
-.venv/bin/python -m eval.replay         # replay the events through the tutor engine offline and write eval/RESULTS.md
-```
-
-`eval.replay` makes no API calls, so the tutor can be tuned for free. To try other settings: `--set stall_mid_s=2.5 align.match_thr=0.65 --no-write`.
-
-**Results on the synthetic set** (full table in [eval/RESULTS.md](eval/RESULTS.md)). A scripted reader can't do word practice, so each reading is scored up to Buddy's first correction:
-
-| Objective | Target | Measured |
+| Readings | What we want | MYNAH |
 |---|---|---|
-| Track the reader's place | 9 of 10 readings | 23/24 |
-| Prompt on a stall | within 2.5 s, none at line ends | 11/12, median 2.39 s; 0 prompts in 24 clean readings (incl. 3 s line-end pauses) |
-| Catch a wrong or skipped word | 7 of 10 | 23/24 (11/12 substitutions, 12/12 skips), median 0.41 s after the line ends |
-| Few false corrections | < 1 per 50 correctly read words | 0.10 per 50 (3 of 1,441 words flagged); 1 of 12 held-out clean readings had one ("મારું" heard for "મારો") |
-| "Can you read it again?" on clean readings | rare | 0 in 60 clean and error readings |
-| Three languages | gu, en, hi | all three |
+| 24 clean readings | no correction | 23 quiet, 1 false alarm |
+| 12 with a wrong word | caught | 10 caught |
+| 12 with a skipped word | caught | 10 caught |
+| 12 with a long mid-line pause | no correction | 11 quiet |
+| 24 noisy stress tests (~10 dB noise plus hesitations) | few false alarms | 14 false alarms: noise is still the hardest case |
 
-Strictness has a cost under noise. With ~10 dB SNR noise and a 1–1.8 s hesitation cut into every line, the held-out stress set flags **2.2 correctly read words per 50** for practice (0.85 with the earlier forgiving rules), and asks "can you read it again?" 7 times in 24 readings. Because silence never counts as a mistake, and clear asides are treated as unclear audio, the >10-mistake skip is reached only by repeated confirmed wrong answers.
+These recordings were made with the earlier Gnani speech model. `eval/RESULTS.md` has the original tutor's results on the same set (`python -m eval.replay`).
 
-## Deploy
+## Privacy and limits
 
-The app is one service and needs WebSocket support (Render, Railway, Fly.io and similar). It also needs HTTPS, because browsers only give the microphone to secure pages.
-
-```bash
-docker build -t reading-tutor . && docker run -p 8000:8000 -e GNANI_API_KEY=... reading-tutor
-```
-
-On Render: *New → Blueprint*, point it at this repo (it reads `render.yaml`), and set `GNANI_API_KEY` in the dashboard. The image ships the pre-generated tutor audio in `cache/tts/*.mp3` (`python -m backend.pregen`), so a fresh deploy doesn't spend credits re-creating it.
-
-## Credits used
-
-`cache/usage.json` keeps an approximate local ledger (the server and eval scripts both write to it). Building and testing everything here took about 230 Timbre calls (~5,900 characters) and about 28 minutes of streamed Prisma audio across ~90 sessions. Check the real balance in the Gnani dashboard: the per-unit credit cost isn't published.
+- **No child's voice is stored.** Nothing about a session is written to disk unless `SAVE_SESSIONS=1` is set, for consenting testers only. With no key, audio isn't sent to MYNAH's server at all; the browser's built-in speech service handles it.
+- **Sessions are capped** so a public link can't run up costs: 12 at once, 2 per address, 15 minutes each (`MAX_SESSIONS`, `MAX_SESSIONS_PER_IP`, `MAX_SESSION_S`).
+- The microphone is muted while MYNAH speaks, so she never hears herself. MYNAH warns if the computer is blocking the microphone.
 
 ## Known limits
 
-- **Prisma can quietly fix a child's mistake.** Its language model sometimes writes the word that *should* be there. The tutor can only catch errors that reach the transcript, so it handles wrong, skipped and stalled words, not pronunciation or sounds.
-- **Tested on synthetic adult voices, not children.** Children's voices, accents and reading speed will lower Prisma's accuracy. The next step is test rounds with consenting team members and family (set `SAVE_AUDIO=1` to keep session audio for replay).
-- **Feedback comes at pauses.** Prisma streaming returns text when the reader pauses (VAD), not word by word, so the highlight moves in phrase-sized steps. Buddy checks a line once it is finished.
-- **Strict matching plus noise means extra practice.** In our noisy stress set, about 2 correctly read words per 50 get flagged for practice. The three-in-a-row rule keeps a child from being stuck on a word the speech model keeps mishearing.
-- **Half-duplex:** while Buddy speaks the mic is muted, so words read over Buddy are lost, and misses at the start of such a segment are never counted.
-- **No expression scoring.** Buddy demonstrates rhythm and tone with Timbre, but does not measure the child's expression, accent or pronunciation; it checks recognised words only.
-- The Gujarati and Hindi texts and tutor phrases were written by us and should be reviewed by a native-speaking teacher before use with children.
+- **Tested with synthetic voices, not children yet.** Children's voices, accents and noisy rooms are harder for speech models, especially in Gujarati. The re-check-then-flag rule is there so a speech-model error doesn't discourage a child.
+- **The speech model sometimes misses very short utterances.** In one test Sarvam missed about 1 in 5 identical 0.8-second clips. A backup detector on the page is the planned fix.
+- **Words only, not pronunciation quality.** MYNAH judges the words the speech model writes down, not how they sounded.
+- **Half-duplex.** Words a child says while MYNAH is talking are lost; they are forgiven, never marked wrong.
+- The Hindi and Gujarati texts and MYNAH's lines are our own and should be reviewed by a native-speaking teacher.
+
+## Settings
+
+All optional; see `.env.example`.
+
+| Variable | What it does |
+|---|---|
+| `SARVAM_API_KEY` | Sarvam speech recognition, voice and understanding (recommended) |
+| `GNANI_API_KEY` | Gnani Prisma and Timbre, the alternative provider |
+| `STT_PROVIDER`, `TTS_PROVIDER` | force a provider: `sarvam`, `gnani` or `browser` for listening; `sarvam`, `gnani` or `cache` for MYNAH's voice |
+| `SARVAM_VOICE_EN`, `SARVAM_VOICE_HI`, `SARVAM_VOICE_GU` | MYNAH's voice per language |
+| `MAX_SESSIONS`, `MAX_SESSIONS_PER_IP`, `MAX_SESSION_S` | session limits |
+| `SAVE_SESSIONS`, `SAVE_AUDIO` | keep session logs (and audio) for consenting testers |
+
+To regenerate MYNAH's shipped voice clips with your key: `python -m backend.pregen` (everything) or `python -m backend.pregen --coach-only` (just the coach's lines).
+
+## Deploy
+
+One service that needs WebSockets and HTTPS (browsers only give the microphone to secure pages), for example Render, Railway or Fly.io. `render.yaml` is a ready Render blueprint: set `SARVAM_API_KEY` in the dashboard, or leave it empty for the keyless mode.
+
+```bash
+docker build -t mynah . && docker run -p 8000:8000 -e SARVAM_API_KEY=... mynah
+```

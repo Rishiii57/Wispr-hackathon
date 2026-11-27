@@ -1,9 +1,12 @@
 services:
   - type: web
-    name: voice-reading-tutor
+    name: mynah
     runtime: docker
     plan: free
     healthCheckPath: /healthz
     envVars:
+      # both optional: with neither, MYNAH runs keyless (browser speech recognition + shipped voice clips)
+      - key: SARVAM_API_KEY
+        sync: false
       - key: GNANI_API_KEY
         sync: false
