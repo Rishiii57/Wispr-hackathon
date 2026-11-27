@@ -102,8 +102,9 @@ def rules(heard: str, lang: str) -> dict | None:
 
 
 async def _llm(heard: str, ctx: dict) -> dict | None:
+    from . import voice
     key = os.environ.get("SARVAM_API_KEY", "").strip()
-    if not key:
+    if not key or voice.is_down("sarvam"):
         return None
     body = {"model": LLM_MODEL, "temperature": 0.2, "max_tokens": 300, "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": SYSTEM},
@@ -112,7 +113,10 @@ async def _llm(heard: str, ctx: dict) -> dict | None:
         body["reasoning_effort"] = "none"
     async with httpx.AsyncClient(timeout=LLM_TIMEOUT_S) as c:
         r = await c.post(LLM_URL, json=body, headers={"api-subscription-key": key})
-    r.raise_for_status()
+    if r.status_code >= 400:
+        if r.status_code in (401, 402, 403) or voice.looks_like_quota(r.text):
+            voice.mark_down("sarvam", f"llm {r.status_code}: {r.text[:120]}")
+        r.raise_for_status()
     content = r.json()["choices"][0]["message"]["content"]
     j = json.loads(content[content.index("{"):content.rindex("}") + 1])
     usage.add(llm_calls=1)

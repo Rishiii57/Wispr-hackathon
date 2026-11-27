@@ -367,14 +367,43 @@ class Session:
             return
         self.stt = await voice.open_stream(self.provider, self.text.language, self.cfg.vad_silence_ms)
 
+    async def switch_stt(self, reason: str) -> bool:
+        """The listener is out of credit or keeps failing: carry on with the next one (Sarvam, then
+        Gnani, then the browser's own recognition, which needs no key). The child keeps reading."""
+        old = self.provider
+        new = voice.stt_provider()
+        if new == old:
+            return False
+        try:
+            if self.stt is not None:
+                await self.stt.close()
+        except Exception:
+            pass
+        self.provider = new
+        try:
+            await self.connect_stt()
+        except Exception as exc:
+            voice.mark_down(new, f"connect failed: {exc}")
+            return await self.switch_stt(reason)
+        log.warning("session %s: listening switched %s -> %s (%s)", self.id, old, new, reason[:120])
+        await self.send({"type": "stt_switch", "stt": new, "from": old})
+        return True
+
     async def stt_reader(self):
+        fails = 0
         while not self.closed:
+            began, heard = time.monotonic(), False
             try:
                 async for raw in self.stt:
                     m = json.loads(raw) if isinstance(raw, (str, bytes)) else raw
                     kind = m.get("type")
                     if DEBUG_STT:
                         log.info("stt %s %s", kind, m.get("text", ""))
+                    if kind == "provider_down":  # out of credit: no point retrying this one
+                        voice.mark_down(self.provider, m.get("message", ""))
+                        break
+                    if kind in ("speech_start", "partial", "transcript"):
+                        heard = True
                     now = self.now()
                     if kind == "partial":  # word-by-word: light up the words as they are said
                         await self.on_partial(m.get("text", ""), now)
@@ -397,12 +426,23 @@ class Session:
                 log.info("stt closed: %s", exc)
             if self.closed or self.engine.done:
                 return
+            # a stream that ends at once, again and again, without hearing anything is broken
+            fails = 0 if heard or time.monotonic() - began > 10 else fails + 1
+            if fails >= 3 and self.provider != "browser":
+                voice.mark_down(self.provider, "stream keeps closing", seconds=120)
+            if voice.is_down(self.provider) and not self.sim_token:
+                if await self.switch_stt("provider unavailable"):
+                    fails = 0
+                    continue
             log.info("stt stream (%s) ended at %.1f s: reconnecting", self.provider, self.now())
-            await asyncio.sleep(0.2)  # session cap or idle timeout: reconnect
+            await asyncio.sleep(min(5.0, 0.2 * 2 ** fails))  # back off; never hammer the service
             try:
                 await self.connect_stt()
             except Exception as exc:
                 log.warning("stt reconnect failed: %s", exc)
+                voice.mark_down(self.provider, f"reconnect failed: {exc}", seconds=120)
+                if not self.sim_token and await self.switch_stt("reconnect failed"):
+                    continue
                 await self.send({"type": "error", "message": "Speech service disconnected."})
                 return
 
@@ -502,7 +542,14 @@ async def session_ws(ws: WebSocket):
     live_sessions[s.id] = s
     warm = asyncio.create_task(s.warm_up())
     try:
-        await s.connect_stt()
+        try:
+            await s.connect_stt()
+        except Exception as exc:
+            if s.sim_token:
+                raise
+            voice.mark_down(s.provider, f"connect failed: {exc}", seconds=120)
+            s.provider = voice.stt_provider()
+            await s.connect_stt()
     except Exception as exc:
         warm.cancel()
         log.exception("could not start session")

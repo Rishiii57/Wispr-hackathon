@@ -79,7 +79,9 @@ Wrong feedback discourages a child, so MYNAH tells real misreadings apart from m
 | MYNAH's voice (text-to-speech) | **Sarvam Bulbul v4** child-friendly voices (`nupur_en_kids`, `ritu_hi_kids`, `pooja_gu_conversational`), with a tone per moment | Gnani Timbre v3.0 → clips shipped in `cache/tts` → the browser's own voice |
 | Understanding off-text speech | **Sarvam `sarvam-105b-conversations`** (~0.4 s): intent, kind of help, and a short warm reply in the child's language | Keyword rules in English, Hindi and Gujarati |
 
-Providers are picked automatically from the keys present (`STT_PROVIDER` / `TTS_PROVIDER` can force one). Every clip is cached by text, voice and tone, so each line is paid for once. If a provider is down or out of credit, MYNAH falls back to the next one and the session keeps going.
+Providers are picked automatically from the keys present (`STT_PROVIDER` / `TTS_PROVIDER` can force one). Every clip is cached by text, voice and tone, so each line is paid for once.
+
+**If a key runs out of credit mid-session**, MYNAH notices the first refusal, marks that provider unavailable for 10 minutes (`PROVIDER_DOWN_S`), and switches the live session to the next listener within about half a second: Sarvam, then Gnani, then the browser's own recognition. The child keeps reading. Her voice keeps coming from the clips already recorded, so a fallback costs no new credits and she sounds the same. A brief rate limit is only a pause: MYNAH backs off and retries.
 
 ## How it works
 
@@ -105,7 +107,7 @@ Browser ◀── live highlight + state + MYNAH's clips ◀── Sarvam / Gnan
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest -q          # 119 tests, no API calls
+.venv/bin/python -m pytest -q          # 123 tests, no API calls
 ```
 
 The tests cover the matcher, every teaching rule, the coach's variety and timing, reading several lines in one breath, reading ahead during word by word, "can I read it myself?" in all three languages, and the leniency cases, for example "फूल मिलते हैं" must not pass for "फूल खिलते हैं".

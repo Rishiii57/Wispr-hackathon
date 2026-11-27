@@ -55,18 +55,46 @@ def _key(name: str) -> str:
     return os.environ.get(name, "").strip()
 
 
+# ---- provider health: a provider out of credit (or failing again and again) is skipped for a while,
+# so MYNAH switches to the next one mid-session instead of retrying into a wall
+DOWN_S = float(os.environ.get("PROVIDER_DOWN_S", "600"))
+_down: dict[str, tuple[float, str]] = {}
+_QUOTA_WORDS = ("quota", "credit", "insufficient", "exhausted", "unauthor", "invalid api key", "invalid_api_key",
+                "forbidden", "payment required")
+
+
+def mark_down(provider: str, reason: str = "", seconds: float = DOWN_S) -> None:
+    if provider in ("sarvam", "gnani"):
+        if not is_down(provider):
+            log.warning("%s unavailable for %.0f s: %s", provider, seconds, reason[:160])
+        _down[provider] = (time.monotonic() + seconds, reason[:160])
+
+
+def is_down(provider: str) -> bool:
+    d = _down.get(provider)
+    return bool(d) and d[0] > time.monotonic()
+
+
+def looks_like_quota(text: str) -> bool:
+    """An error that retrying won't fix: out of credit, a wrong or expired key."""
+    t = (text or "").lower()
+    if "rate_limit" in t or "rate limit" in t or "too many requests" in t:
+        return False  # busy for a moment: back off and retry, don't give up on the provider
+    return any(w in t for w in _QUOTA_WORDS)
+
+
 def has_sarvam() -> bool:
-    return bool(_key("SARVAM_API_KEY"))
+    return bool(_key("SARVAM_API_KEY")) and not is_down("sarvam")
 
 
 def has_gnani() -> bool:
-    return bool(_key("GNANI_API_KEY"))
+    return bool(_key("GNANI_API_KEY")) and not is_down("gnani")
 
 
 def stt_provider() -> str:
     want = os.environ.get("STT_PROVIDER", "auto").lower()
     if want == "sarvam" and has_sarvam() or want == "gnani" and has_gnani() or want == "browser":
-        return want
+        return want  # (a forced provider that is out of credit falls through to the next one)
     if want not in ("auto", "sarvam", "gnani"):
         log.warning("unknown STT_PROVIDER=%s, choosing automatically", want)
     return "sarvam" if has_sarvam() else "gnani" if has_gnani() else "browser"
@@ -102,7 +130,10 @@ class GnaniStream:
             raw = await self.ws.recv()
         except websockets.ConnectionClosed:
             raise StopAsyncIteration
-        return json.loads(raw)
+        m = json.loads(raw)
+        if m.get("type") == "error" and looks_like_quota(str(m.get("message"))):
+            return {"type": "provider_down", "message": str(m.get("message"))}
+        return m
 
     async def send(self, data: bytes):
         await self.ws.send(data)
@@ -174,6 +205,8 @@ class SarvamStream:
                         "audio_duration_ms": dur}
             if ev == "error":
                 log.warning("sarvam stt error: %s %s", m.get("code"), m.get("message"))
+                if looks_like_quota(f"{m.get('code')} {m.get('message')}"):
+                    return {"type": "provider_down", "message": str(m.get("message"))}
                 if m.get("is_fatal"):
                     raise StopAsyncIteration
                 return {"type": "error", "message": m.get("message")}
@@ -298,6 +331,8 @@ class Speech:
         mine, other = {"sarvam": (sk, gk), "gnani": (gk, sk), "cache": (sk, gk)}[prov]
         if (TTS_DIR / f"{mine}.mp3").exists():
             return f"{mine}.mp3"
+        if (TTS_DIR / f"{other}.mp3").exists() and os.environ.get("TTS_PROVIDER", "auto").lower() != prov:
+            return f"{other}.mp3"  # already recorded (e.g. the shipped Sarvam clips): no new credits, same voice
         try:
             if prov == "sarvam":
                 await self._sarvam(sk, text, lang, speed, SARVAM_VOICES.get(lang, "ritu_hi_kids"), pitch,
@@ -307,6 +342,8 @@ class Speech:
                 return f"{await self.gnani.get(text, lang, speed)}.mp3"
         except Exception as exc:  # provider down or out of credit: fall back to any cached voice
             log.warning("tts %s failed: %s", prov, exc)
+            if looks_like_quota(str(exc)) or " 401" in str(exc) or " 403" in str(exc):
+                mark_down(prov, str(exc))
             if not (TTS_DIR / f"{other}.mp3").exists():
                 if prov == "sarvam" and has_gnani():
                     return f"{await self.gnani.get(text, lang, speed)}.mp3"
@@ -375,4 +412,5 @@ class Speech:
 def describe() -> dict:
     """What the app is running on, for the page and the health check (never the keys)."""
     return {"stt": stt_provider(), "tts": tts_provider(),
-            "keys": {"sarvam": has_sarvam(), "gnani": has_gnani()}}
+            "keys": {"sarvam": bool(_key("SARVAM_API_KEY")), "gnani": bool(_key("GNANI_API_KEY"))},
+            "unavailable": {p: r for p, (t, r) in _down.items() if t > time.monotonic()}}

@@ -82,7 +82,7 @@ Get a key at https://dashboard.sarvam.ai. `.env` is listed in `.gitignore`, so g
 .venv/bin/python -m pytest -q
 ```
 
-(Windows: `.venv\Scripts\python -m pytest -q`.) You should see `119 passed`.
+(Windows: `.venv\Scripts\python -m pytest -q`.) You should see `123 passed`.
 
 ### 6. Start the app
 
@@ -137,6 +137,7 @@ SAVE_SESSIONS=1 .venv/bin/uvicorn backend.main:app --port 8765
 | The microphone doesn't work | Allow the mic in the browser's address-bar settings. On macOS, also check System Settings → Privacy & Security → Microphone for your browser |
 | `Address already in use` | Something else uses the port. Use `--port 8766` and open http://localhost:8766 |
 | "Could not reach the speech service" | Check the key in `.env` and your internet connection. A `401` in the terminal means the key is wrong |
+| MYNAH stops following you, and the terminal says "unavailable … Credits exhausted" | That key is out of credit. MYNAH switches to the next listener by itself (Gnani, then the browser's own). Top up the key, or remove it from `.env` to run keyless. `http://localhost:8765/api/config` shows what is in use |
 | MYNAH is slow the first time she says something new | With a key, she is creating that clip (about 1 s). After that it's cached in `cache/tts/` |
 | `429 Too Many Requests` in the terminal | The provider's rate limit; the app retries by itself |
 | No sound from MYNAH | Unmute the tab and click the page once (browsers block sound until you interact) |

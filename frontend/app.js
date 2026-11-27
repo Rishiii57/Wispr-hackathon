@@ -980,6 +980,19 @@ async function startSession(mode) {
 
 async function onMessage(m, mode) {
   switch (m.type) {
+    case "stt_switch": // the speech service ran out mid-session: keep going with the next listener
+      app.stt = m.stt;
+      app.streamAudio = m.stt !== "browser";
+      console.info(`listening switched: ${m.from} -> ${m.stt}`);
+      if (m.stt === "browser" && mode === "mic") {
+        try {
+          VoiceIn.start(app.text.language);
+          if (app.tutorSpeaking || app.paused) VoiceIn.hold();
+        } catch (e) {
+          bubble("This browser can't hear me", "The speech service is busy. Please open MYNAH in Chrome or Edge.", "error");
+        }
+      }
+      break;
     case "ready":
       app.stt = m.stt; // sarvam | gnani | browser (no key: the browser listens)
       app.streamAudio = m.stt !== "browser";
