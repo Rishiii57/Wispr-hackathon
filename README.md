@@ -26,9 +26,9 @@ Without Docker, see [SETUP.md](SETUP.md) (Python 3.10+, about 10 minutes).
 
 1. **Pick a text.** 25 texts: 13 traditional rhymes for Nursery, LKG and UKG, and 12 poems and passages for Classes 1 to 4, across the three languages. The library shows the easiest first.
 2. **MYNAH says hello.** For older children she names the text and says "your turn". For the youngest she reads each line first and the child says it after her (echo reading).
-3. **The child reads; MYNAH follows.** The word the child is on lights up as they say it.
+3. **The child reads; MYNAH follows.** The word the child is on lights up as they say it. A child who reads several lines, or the whole poem, in one breath is followed to wherever they stop. MYNAH never sends them back to a line they have already read.
 4. **Stuck?** After a pause that adapts to the child's own thinking time, MYNAH gives the next two or three words. Still stuck: she goes one word at a time and builds back up to the whole line. Silence is never a mistake.
-5. **A wrong or skipped word?** MYNAH says it correctly together with the two words before it, and the child restarts from there. The second time, she slows down to one word at a time. After three tries she moves on and keeps the word for later.
+5. **A wrong or skipped word?** MYNAH says it correctly together with the two words before it, and the child restarts from there. If the child has already read on past the line, she waits until they stop, fixes that word ("Lovely reading! Just one little fix: …"), and then they carry on from where they stopped. The second time, she slows down to one word at a time. After three tries she moves on and keeps the word for later.
 6. **Lots of mistakes in one line?** MYNAH reads the whole line first, then the child reads it.
 7. **End of the text.** MYNAH practises the tricky words one by one, then the child reads the whole text again.
 8. **The report.** Words read alone, words MYNAH helped with, the words to practise (tap one to hear it), reading speed in words correct per minute, and a list of words MYNAH wasn't sure about, for a teacher to check.
@@ -102,10 +102,10 @@ Browser ◀── live highlight + state + MYNAH's clips ◀── Sarvam / Gnan
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest -q          # 101 tests, no API calls
+.venv/bin/python -m pytest -q          # 105 tests, no API calls
 ```
 
-The tests cover the matcher, every teaching rule, the coach's variety and timing, and the leniency cases, for example "फूल मिलते हैं" must not pass for "फूल खिलते हैं".
+The tests cover the matcher, every teaching rule, the coach's variety and timing, reading several lines in one breath, and the leniency cases, for example "फूल मिलते हैं" must not pass for "फूल खिलते हैं".
 
 ```bash
 .venv/bin/python -m eval.mynah_replay  # MYNAH's rules on recorded readings, no API calls

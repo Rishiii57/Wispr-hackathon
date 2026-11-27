@@ -34,11 +34,14 @@ SITUATIONS = {
     "finish_effort": "warm", "word_ok": "cheer", "your_turn": "warm", "hint": "warm", "next_line": "warm",
     "go_slow": "gentle", "slip_1": "gentle", "slip_again": "gentle", "many_slips": "gentle",
     "chunk_retry": "gentle", "chunk_skip": "warm", "move_on": "warm", "gentle_model": "warm",
-    "recheck": "calm", "uncertain": "calm", "take_time": "calm",
+    "recheck": "calm", "uncertain": "calm", "take_time": "calm", "fix_earlier": "warm", "carry_on": "cheer",
 }
 
 LINES = {
     "en-IN": {
+        "fix_earlier": ["Lovely reading! Just one little fix:", "Great going! Let's fix one word quickly:",
+                        "So good! One tiny fix first:"],
+        "carry_on": ["Now carry on from where you stopped!", "Great! Keep going from where you were.", "Perfect! Now read on."],
         "cheer_fast": ["Wow, so fast and so clear!", "Zoom! Like a racing car!", "Fast and correct. Amazing!",
                        "Look how quickly you read that!", "So quick, and every word right!"],
         "cheer_flow": ["Wow!", "Super!", "Brilliant!", "Zoom!", "Yes!"],
@@ -90,6 +93,8 @@ LINES = {
                       "Whenever you're ready, I'm here."],
     },
     "hi-IN": {
+        "fix_earlier": ["बहुत बढ़िया पढ़ा! बस एक छोटी सी बात:", "शाबाश! एक शब्द जल्दी से ठीक करें:", "बहुत अच्छे! पहले एक छोटा सा सुधार:"],
+        "carry_on": ["अब वहीं से आगे पढ़ो, जहाँ छोड़ा था!", "बढ़िया! अब आगे पढ़ते चलो।", "एकदम सही! अब आगे पढ़ो।"],
         "cheer_fast": ["वाह, इतना तेज़ और इतना साफ़!", "अरे वाह, एकदम रेलगाड़ी जैसी रफ़्तार!", "तेज़ भी और सही भी, कमाल है!",
                        "देखो, कितनी जल्दी पढ़ लिया!", "इतनी जल्दी, और हर शब्द सही!"],
         "cheer_flow": ["वाह!", "शाबाश!", "बढ़िया!", "कमाल!", "सुपर!"],
@@ -131,6 +136,8 @@ LINES = {
                       "जब तैयार हो, मैं यहीं हूँ।"],
     },
     "gu-IN": {
+        "fix_earlier": ["ખૂબ સરસ વાંચ્યું! બસ એક નાની વાત:", "શાબાશ! એક શબ્દ ઝટપટ સુધારીએ:", "બહુ સરસ! પહેલાં એક નાનો સુધારો:"],
+        "carry_on": ["હવે જ્યાંથી છોડ્યું હતું, ત્યાંથી આગળ વાંચ!", "સરસ! હવે આગળ વાંચતા જાઓ.", "એકદમ સાચું! હવે આગળ વાંચ."],
         "cheer_fast": ["વાહ, આટલું ઝડપી અને આટલું ચોખ્ખું!", "અરે વાહ, એકદમ ટ્રેન જેવી ઝડપ!", "ઝડપી પણ અને સાચું પણ, કમાલ છે!",
                        "જો, કેટલું જલ્દી વાંચી લીધું!", "આટલું જલ્દી, અને દરેક શબ્દ સાચો!"],
         "cheer_flow": ["વાહ!", "શાબાશ!", "સરસ!", "કમાલ!", "સુપર!"],

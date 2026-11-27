@@ -120,9 +120,17 @@ def test_summary_reports_words_correct_per_minute():
     assert s["wcpm"] > 0 and "review" in s and "practise_idx" in s
 
 
-def test_reading_on_into_the_next_line_after_a_slip_rewinds_and_stops_there():
-    eng, acts = simulate(KITE, [(1, "ss", ""), (3, "tr", "i have a bike of red and blue it flies up high")], until=5, cfg=M())
-    assert [k for k, _ in says(acts)] == ["rewind"] and eng.line == 0 and not eng.done
+def test_reading_on_into_the_next_line_after_a_slip_is_followed_then_fixed():
+    # "bike" for "kite" in line 1, and the child reads straight on into line 2: MYNAH follows,
+    # waits for them to finish, fixes "have a kite", then they carry on from where they stopped
+    eng, acts = simulate(KITE, [(1, "ss", ""), (3, "tr", "i have a bike of red and blue it flies up high", 2500),
+                                (5, "ss", ""), (6, "tr", "the whole day through", 1000),
+                                (9, "ss", ""), (10, "tr", "have a kite", 900)], until=13, cfg=M())
+    s = says(acts)
+    assert [k for k, _ in s] == ["fix_earlier", "carry_on"]
+    assert s[0][1][1] == ("span", 1, 4)  # "have a kite"
+    assert eng.line == 2 and eng.p == KITE.line_words[2][0] and eng.mode == "read"
+    assert eng.status[3] == "practise" and 3 not in eng.missed  # fixed on the spot
 
 
 def test_second_failure_on_a_line_goes_word_by_word_then_builds_back_up():
@@ -379,3 +387,46 @@ def test_a_slow_careful_reader_is_not_praised_for_speed():
     sits = _coach_sits(acts)
     assert "cheer_fast" not in sits and "cheer_flow" not in sits and "finish_fast" not in sits
     assert "cheer_streak" in sits  # still praised for reading it right
+
+
+# ---- a child who reads several lines in one breath ------------------------------------------------
+def _clean(t, a, b):
+    return " ".join(w.display.strip("।,.!?") for w in t.words[a:b])
+
+
+def test_a_rhyme_read_three_lines_at_once_mynah_goes_to_line_four_not_back_to_two():
+    tw = LIB["en-twinkle"]
+    lw = tw.line_words
+    eng, acts = simulate(tw, [(1, "ss", ""), (6, "tr", _clean(tw, 0, lw[2][1]), 5000)], until=8, cfg=M())
+    s = says(acts)
+    demos = [parts for kind, parts in s if kind == "echo_line"]
+    assert demos == [[("span", *lw[3]), ("coach", "your_turn")]]  # only the line still to read
+    assert eng.line == 3
+
+
+def test_lines_read_past_with_a_slip_are_fixed_when_the_child_stops_then_they_carry_on():
+    lw = BAG.line_words
+    bad = _clean(BAG, 0, lw[2][1]).replace("खिलते", "मिलते")
+    eng, acts = simulate(BAG, [(1, "ss", ""), (7, "tr", bad, 6000),
+                               (12, "ss", ""), (13, "tr", "पीले फूल खिलते", 1200)], until=16, cfg=M())
+    s = says(acts)
+    assert [k for k, _ in s] == ["fix_earlier", "carry_on"]
+    assert s[0][1][1] == ("span", lw[1][0] + 3, lw[1][0] + 6)  # "पीले फूल खिलते"
+    assert eng.line == 3 and eng.p == lw[3][0]  # back to where the child stopped: line 4
+    assert not eng.missed and eng.line_hard_words[1] == {lw[1][0] + 5}  # still in the teacher's report
+
+
+def test_the_whole_text_in_one_breath_with_a_slip_goes_to_end_practice():
+    lw = BAG.line_words
+    bad = _clean(BAG, 0, lw[3][1]).replace("खिलते", "मिलते")
+    eng, acts = simulate(BAG, [(1, "ss", ""), (8, "tr", bad, 7000)], until=10, cfg=M())
+    s = says(acts)
+    assert s[0][0] == "end_practice" and ("span", lw[1][0] + 5, lw[1][0] + 6) in s[0][1]
+    assert eng.phase == "end_practice"
+
+
+def test_no_fix_while_the_child_is_still_reading_on():
+    lw = BAG.line_words
+    bad = _clean(BAG, 0, lw[2][1]).replace("खिलते", "मिलते")
+    eng, acts = simulate(BAG, [(1, "ss", ""), (7, "tr", bad, 6000), (7.6, "ss", "")], until=9, cfg=M())
+    assert not says(acts) and eng.fixups  # waiting: the child started the next line

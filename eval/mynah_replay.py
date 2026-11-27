@@ -19,7 +19,7 @@ from backend.tutor import TutorConfig
 
 from .replay import RUNS, replay
 
-INTERVENTIONS = ("rewind", "model_line", "correction", "word_by_word")
+INTERVENTIONS = ("rewind", "model_line", "correction", "word_by_word", "read_past")
 
 
 def score() -> dict:

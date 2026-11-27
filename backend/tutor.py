@@ -104,13 +104,16 @@ class TutorConfig:
     # (around the NIPUN Bharat / ASER oral reading fluency benchmarks)
     fast_wpm: tuple = (45, 50, 65, 80, 95)
     flow_cheer_gap: int = 3           # a reader who never pauses hears a one-word "wah!" at most every 3 lines
+    follow_ahead: bool = False        # a child who reads on past a line with a slip is followed; the slip is
+    fixup_wait_s: float = 1.2         # ...fixed once they stop, then they carry on from where they stopped
 
     @classmethod
     def mynah(cls) -> "TutorConfig":
         """MYNAH: intervene only when sure, restart a few words back, short intro, voice commands."""
         return cls(correction_style="rewind", confident_only=True, short_intro=True, voice_commands=True,
                    echo_lenient=False, line_attempts=3, recheck_unsure=True, end_practice=True, drill_max=3,
-                   converse=True, scaffold=True, coach=True, strict_words=True, model_many_slips=True)
+                   converse=True, scaffold=True, coach=True, strict_words=True, model_many_slips=True,
+                   follow_ahead=True)
 
 
 TODO, READ, HELPED, PRACTISE, SKIPPED = "todo", "read", "helped", "practise", "skipped"
@@ -202,6 +205,10 @@ class TutorEngine:
         self.fast_lines = 0
         self.praise_owed = False            # a cheer was dropped because the child read straight on
         self.last_flow_line = -99
+        self.fixups: list[int] = []         # slips in lines the child already read past: fixed when they stop
+        self.fixup_since = 0.0
+        self.fix_resume: tuple[int, int] | None = None  # (line, word) to go back to after the fixes
+        self._reading_on = False            # inside one utterance that runs on into the next line
 
     # ----- inputs -------------------------------------------------------------
     def start(self, now: float) -> list[dict]:
@@ -233,6 +240,8 @@ class TutorEngine:
 
     def on_speech_start(self, now: float) -> list[dict]:
         self._drop_deferred(now)
+        if self.fixups:
+            self.fixup_since = now  # still reading on: fix the earlier slips when they stop
         if self._gap_open and self.mode == "read" and not self.tutor_busy:
             # the reader paused mid-line and carried on alone: remember how long they needed
             self.pause_gaps = (self.pause_gaps + [now - self.last_speech_end])[-6:]
@@ -304,7 +313,8 @@ class TutorEngine:
         if not tokens:
             return None
         al = align(tokens, self.words, self.p, self.cfg.align, frozenset(self.free))
-        end_line = self.words[min(self.N - 1, self._line_range(self.line)[1])].line
+        # follow the child across lines (several lines in one breath), within a few lines
+        end_line = self.line + (4 if self.cfg.follow_ahead else 1)
         upto = None
         for op in al.ops:
             if op[0] == "match" and op[3] >= self.cfg.align.match_thr:
@@ -380,6 +390,13 @@ class TutorEngine:
             if now - self.pending_since < cfg.self_correct_s:
                 return []  # give the child time to correct themselves
             return self._resolve_pending(now)
+        if self.fixups and self.mode == "read":  # slips in lines the child read past
+            # stopped at a line end: a short wait. Stopped mid-line: they are probably thinking,
+            # so wait as long as MYNAH would before offering a hint.
+            wait = cfg.fixup_wait_s if self.p == self._line_range(self.line)[0] else max(cfg.fixup_wait_s, self.mid_limit())
+            if now - self.fixup_since < wait:
+                return []
+            return self._start_fixups(now)
 
         start, end = self._line_range(self.line)
         if self.p == 0 and self.stall_level == 0:
@@ -436,6 +453,8 @@ class TutorEngine:
             self.p = max(al.start, self._line_range(self.line)[0])
         p_before = self.p
         actions: list[dict] = []
+        passed = False  # a line with a slip was read past in this utterance
+        line_before = self.line
         # while Buddy talks the mic is muted, which can only cut off the START of a segment:
         # in such a segment, misses before the first matched word are not the child's mistakes
         first_match = next((k for k, op in enumerate(ops) if op[0] == "match"), len(ops))
@@ -447,7 +466,14 @@ class TutorEngine:
                 if self.words[j].line < self.line:
                     continue  # re-reading an earlier line: just follow
                 if self.words[j].line > self.line:
-                    actions += self._finish_line(now)
+                    # the child read on into the next line in the same breath: follow them
+                    if self.cfg.follow_ahead and self._errors_in_line():
+                        actions += self._pass_line(now)  # the slip is fixed when they stop
+                        passed = True
+                    else:
+                        self._reading_on = self.cfg.follow_ahead
+                        actions += self._finish_line(now)
+                        self._reading_on = False
                     if self.mode == "drill" or self.done or self.state == "REWIND" or self.phase == "end_practice":
                         return actions  # stop here: the child goes back to practise this line
                 if kind == "match":
@@ -486,8 +512,83 @@ class TutorEngine:
             self._log(now, "progress", frm=p_before, to=self.p)
             actions.append({"type": "progress"})
         if self.p >= self._line_range(self.line)[1] and not self.pending:
-            actions += self._finish_line(now)
+            if self.cfg.follow_ahead and self.line > line_before and self._errors_in_line():
+                actions += self._pass_line(now)  # several lines in one go: fix them all once the child stops
+                passed = True
+            else:
+                actions += self._finish_line(now)
+        if passed or self.fixups:
+            self.fixup_since = max(self.fixup_since, now)
         return actions
+
+    # ----- following a child who reads on past a slip ---------------------------------
+    def _pass_line(self, now: float) -> list[dict]:
+        """The child read on past a line with a slip. A teacher doesn't drag them back mid-flow:
+        the line is done, its slips are noted, and they are fixed once the child stops."""
+        L = self.line
+        errs = sorted(self._errors_in_line())
+        sure = []
+        for w in errs:
+            if w in self.unsure_now:  # can't re-check a line they've left: accept it, flag it
+                self._mark(w, READ)
+                self._unsure(w, self.unsure_heard.get(w, "(close, not clear)"), 0.0, now)
+            else:
+                sure.append(w)
+                self._mark(w, PRACTISE)
+                if w not in self.fixups:
+                    self.fixups.append(w)
+                if self.cfg.end_practice and self.round == 1 and w not in self.missed:
+                    self.missed.append(w)  # if there is no time to fix it now, it is practised at the end
+        self.unsure_now.difference_update(errs)
+        self.mistakes[L] = self.mistakes.get(L, 0) + len(sure)
+        self.line_hard_words.setdefault(L, set()).update(sure)
+        self.counts["corrections"] += 1 if sure else 0
+        self._log(now, "read_past", line=L, words=sure)
+        self.completed_lines.append(L)
+        self._set_state("LINE_COMPLETED", now, line=L)
+        self._line_outcome(True)
+        self._next_line(now)
+        if self.round_over:  # it was the last line: the end practice covers the slips
+            self.round_over = False
+            self.fixups = []
+            return [{"type": "progress"}] + self._finish_actions
+        return [{"type": "progress"}]
+
+    def _start_fixups(self, now: float) -> list[dict]:
+        """The child stopped: fix each slip they read past (the word with the two before it,
+        said by MYNAH, then by the child), then they carry on from where they stopped."""
+        steps = []
+        for j in self.fixups[:3]:  # a few at most; the rest wait for the end practice
+            start = self._line_range(self.words[j].line)[0]
+            steps.append((max(start, j - self.cfg.rewind_words), j + 1))
+        self.fixups = []
+        self.fix_resume = (self.line, self.p)
+        self.mode = "chunk"
+        self.chunks = steps
+        self.chunk_try = 0
+        self.chunk_rechecked = False
+        self.chunk_hold = None
+        self.silent_count = 0
+        self.pending = []
+        self.free.clear()
+        a, b = steps[0]
+        self._set_state("FIX_EARLIER", now, steps=steps)
+        self._log(now, "fix_earlier", steps=steps)
+        return [{"type": "progress"},
+                self._say(now, "fix_earlier", [self.coach.part("fix_earlier") if self.coach else ("phrase", "try_again"),
+                                                ("span", a, b), self._c("your_turn", "now_you_try")], chunk=[a, b])]
+
+    def _resume_after_fixups(self, now: float, lead: list) -> list[dict]:
+        L, p = self.fix_resume
+        self.fix_resume = None
+        self.mode = "read"
+        self.repeat = False
+        self.line, self.p = L, p
+        self.stall_level = 0
+        self.line_errors = {j for j in self.line_errors if self.words[j].line == L}
+        self._set_state("CHILD_READING", now, line=L, resume=p)
+        self._log(now, "resume_after_fix", line=L, word=p)
+        return [{"type": "progress"}, self._say(now, "carry_on", lead + [self._c("carry_on", "next_line")])]
 
     def _resolve_pending(self, now: float) -> list[dict]:
         """A held word with no follow-up: a skip ahead, a misread then a stop, or just noise."""
@@ -580,6 +681,10 @@ class TutorEngine:
         fast = not struggled and self.reading_fast()
         self.fast_streak = self.fast_streak + 1 if fast else 0
         self.fast_lines += 1 if fast else 0
+        if self._reading_on:
+            return []  # mid-utterance: the child is still reading; MYNAH talks where they stop
+        if self.fixups:
+            return []  # a fix is coming first; praise comes with the carry-on
         if (fast and self.praise_owed and not self.model_now
                 and self.line - 1 - self.last_flow_line >= self.cfg.flow_cheer_gap):
             # a fluent, fast reader who never pauses: a one-word "wah!" right away, not a speech.
@@ -660,8 +765,8 @@ class TutorEngine:
 
     def _echo_next(self, now: float) -> list[dict]:
         """Echo reading for pre-primary rhymes: Buddy says the next line, then the child says it."""
-        if not self.echo or self.done:
-            return []
+        if not self.echo or self.done or self._reading_on:
+            return []  # (the child is already reading this line by themselves)
         start, end = self._line_range(self.line)
         self._set_state("TEACHER_DEMONSTRATION", now, line=self.line)
         # short on purpose: just the line and "your turn" (children talk over long Buddy turns)
@@ -1178,6 +1283,8 @@ class TutorEngine:
         if ok:
             for j in range(a, b):
                 self._mark(j, HELPED)
+                if self.fix_resume is not None and j in self.missed:
+                    self.missed.remove(j)  # fixed on the spot: no need to practise it at the end
             for j in unsure:
                 self._unsure(j, " ".join(tokens), 0.0, now)
             return self._next_chunk(now, praise=True)
@@ -1203,9 +1310,11 @@ class TutorEngine:
         if self.chunks:
             a, b = self.chunks[0]
             self.p = a
-            if b - a > 1:  # building back up: words together
+            if b - a > 1 and self.fix_resume is None:  # building back up: words together
                 lead = lead + [("phrase", "together")]
             return [{"type": "progress"}, self._say(now, "chunk", lead + [("span", a, b)], chunk=[a, b])]
+        if self.fix_resume is not None:  # the earlier slips are fixed: back to where the child stopped
+            return self._resume_after_fixups(now, lead)
         # every step done: the whole line, read normally (a couple more tries, then move on)
         L = self.line
         start, end = self._line_range(L)

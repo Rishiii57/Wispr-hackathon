@@ -82,7 +82,7 @@ Get a key at https://dashboard.sarvam.ai. `.env` is listed in `.gitignore`, so g
 .venv/bin/python -m pytest -q
 ```
 
-(Windows: `.venv\Scripts\python -m pytest -q`.) You should see `101 passed`.
+(Windows: `.venv\Scripts\python -m pytest -q`.) You should see `105 passed`.
 
 ### 6. Start the app
 
@@ -102,6 +102,7 @@ Get a key at https://dashboard.sarvam.ai. `.env` is listed in `.gitignore`, so g
    - MYNAH's cheers along the way, the finish, and the report.
 3. **With the microphone:** press the big microphone. The first time, the browser asks for permission: click **Allow**. Wait for MYNAH's greeting, then read aloud. Things to try:
    - read smoothly and quickly (MYNAH notices and cheers);
+   - read two or three lines in one go, with one slip (MYNAH follows you, fixes the slip when you stop, then you carry on);
    - read a word wrong, for example "मिलते" for "खिलते" (MYNAH corrects it);
    - stop mid-line (MYNAH helps);
    - say "phir se", "help", "next" or "I'm tired".
