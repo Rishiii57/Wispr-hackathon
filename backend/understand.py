@@ -26,9 +26,12 @@ LLM_MODEL = os.environ.get("SARVAM_LLM_MODEL", "sarvam-105b-conversations")
 LLM_TIMEOUT_S = float(os.environ.get("LLM_TIMEOUT_S", "2.5"))
 
 INTENTS = ["frustrated", "dont_know", "repeat_request", "help_word", "want_break", "skip", "question",
-           "reading_attempt", "chatter"]
+           "ready_to_read", "reading_attempt", "chatter"]
 STRATEGIES = ["word_by_word", "repeat_line", "next_word", "break", "skip_line", "answer_then_continue",
-              "ask_to_read_again", "continue"]
+              "ask_to_read_again", "let_child_read", "continue"]
+# what MYNAH says first, when there is no model reply: a coach moment with varied wordings
+COACH_FOR = {"take_break": "take_break", "comfort": "comfort", "sure_listen": "sure_listen", "listen": "hint",
+             "next_line": "next_line", "go_ahead": "go_ahead"}
 
 SYSTEM = """You are the understanding layer of MYNAH, a warm reading tutor (a friendly mynah bird) for Indian children aged 3-10.
 A child is reading a text aloud. Speech recognition heard the child say something that does NOT match the text.
@@ -42,6 +45,7 @@ intent (pick one):
 - want_break: tired, wants to stop
 - skip: wants to skip this line
 - question: asks something about the story or what a word means
+- ready_to_read: says they've got it / know it now and want to read or say it themselves, the whole line or all of it ("I get it now, can I say the whole thing?", "मेरे को आ गया, मैं पूरा बोल दूँ?", "મને આવડી ગયું, હું આખું બોલું?")
 - reading_attempt: it is the child trying to read the line (garbled or mispronounced words of the text)
 - chatter: talking about something else
 
@@ -53,15 +57,23 @@ strategy (pick one):
 - skip_line: move to the next line
 - answer_then_continue: answer briefly, then invite the child to keep reading
 - ask_to_read_again: gently ask the child to read the line again
+- let_child_read: stop helping; the child reads the whole line by themselves while MYNAH listens (best for ready_to_read)
 - continue: just encourage and keep going
 
-reply: what MYNAH says first, in the SAME language as `language` (hi-IN = Hindi in Devanagari, gu-IN = Gujarati in Gujarati script, en-IN = simple English). Max 18 words. Warm and simple, like a kind teacher talking to a small child. Comfort first if the child is upset. Never say "wrong". MYNAH is female (Hindi: use feminine first-person verbs). Never repeat or read the line or its words in the reply: MYNAH reads them separately right after.
+reply: what MYNAH says first, in the SAME language as `language` (hi-IN = Hindi in Devanagari, gu-IN = Gujarati in Gujarati script, en-IN = simple English). Max 18 words. Warm and simple, like a kind teacher talking to a small child. Comfort first if the child is upset. Never say "wrong". MYNAH is female (Hindi: use feminine first-person verbs). Never repeat or read the line or its words in the reply: MYNAH reads them separately right after. For ready_to_read, say yes happily and that you are listening ("Yes, go ahead, I'm listening!"). Vary your wording like a real teacher: never reuse a reply from recent_replies.
 Respond with JSON only: {"intent": "...", "strategy": "...", "reply": "..."}"""
 
 # ---- keyword rules (no key, or the model failed) --------------------------------------------
 _RULES = [  # (intent, strategy, reply phrase key, keywords): first match wins
     ("want_break", "break", "take_break",
      ["tired", "sleepy", "stop", "enough", "break", "थक", "नींद", "बस", "रुको", "थાક", "થાકી", "ઊંઘ", "બસ", "રોકો"]),
+    ("ready_to_read", "let_child_read", "go_ahead",
+     ["i get it", "i got it", "got it now", "i know it", "i know this", "i can do it", "i can read", "let me read",
+      "let me say", "can i read", "can i say", "whole thing", "by myself", "on my own", "aa gaya", "aa gayi",
+      "poora bol", "pura bol", "ek saath", "आ गया", "आ गयी", "आ गई", "समझ गया", "समझ गई", "पूरा बोल", "पूरी बोल",
+      "पूरा पढ़", "पूरी पढ़", "बोल दूँ", "बोल दूं", "पढ़ दूँ", "पढ़ दूं", "ख़ुद पढ़", "खुद पढ़", "ख़ुद बोल", "खुद बोल",
+      "एक साथ", "આવડી ગયું", "આવડી ગયો", "આવડી ગઈ", "સમજાઈ ગયું", "આખું બોલ", "આખી બોલ", "આખું વાંચ", "હું બોલું",
+      "હું વાંચું", "જાતે", "એક સાથે"]),
     ("frustrated", "word_by_word", "comfort",
      ["hard", "difficult", "can't", "cant", "cannot", "give up", "bad at", "boring", "मुश्किल", "कठिन", "नहीं हो",
       "नहीं कर", "नहीं पढ़", "रोना", "અઘરું", "મુશ્કેલ", "નહીં થાય", "નથી થતું", "નહીં વંચાય", "રડવું"]),
@@ -84,7 +96,8 @@ def rules(heard: str, lang: str) -> dict | None:
     t = " " + re.sub(r"[.,!?;:।|\"“”()\-]", " ", heard.lower()) + " "
     for intent, strategy, phrase, keys in _RULES:
         if any((" " + k + " " in t) if k.isascii() and len(k) <= 4 else (k in t) for k in keys):
-            return {"intent": intent, "strategy": strategy, "phrase": phrase, "source": "rules"}
+            return {"intent": intent, "strategy": strategy, "phrase": phrase, "coach": COACH_FOR.get(phrase),
+                    "source": "rules"}
     return None
 
 

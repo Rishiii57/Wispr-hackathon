@@ -815,6 +815,9 @@ const SAY_UI = {
   praise: { label: "Yay!", tone: "praise", buddy: "happy", party: "small" },
   milestone: { label: "Keep going!", tone: "praise", buddy: "happy" },
   model_word: { label: "Listen to this word", tone: "help", chip: "Say it like Mynah", buddy: "talking" },
+  fix_earlier: { label: "One little fix", tone: "rewind", chip: "Say it like Mynah", buddy: "talking" },
+  carry_on: { label: "Carry on reading!", tone: "praise", chip: "Back to where you stopped", buddy: "happy" },
+  go_ahead: { label: "Go ahead, I'm listening!", tone: "praise", chip: "You read it yourself", buddy: "listening" },
   rewind: { label: "Let's try that again", tone: "rewind", chip: "Say it like Mynah", buddy: "talking" },
   next_line: { label: "On to the next line", tone: "help", chip: "You said: next", buddy: "talking" },
   resume: { label: "Welcome back!", tone: "praise", buddy: "happy" },
@@ -843,7 +846,7 @@ async function playSay(msg) {
   if (app.tutorSpeaking) return;
   while (app.sayQueue.length) {
     const m = app.sayQueue.shift();
-    const ui = SAY_UI[m.kind] || SAY_UI.prompt;
+    const ui = SAY_UI[m.kind] || SAY_UI.understood; // any new kind still plays
     app.tutorSpeaking = true;
     VoiceIn.hold();
     clearLive();

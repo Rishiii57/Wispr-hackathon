@@ -209,6 +209,8 @@ class TutorEngine:
         self.fixup_since = 0.0
         self.fix_resume: tuple[int, int] | None = None  # (line, word) to go back to after the fixes
         self._reading_on = False            # inside one utterance that runs on into the next line
+        self.chunk_halves: set[tuple[int, int]] = set()  # the build-up steps (line halves) of the plan
+        self.recent_replies: list[str] = []  # MYNAH's latest answers to the child: never said twice running
 
     # ----- inputs -------------------------------------------------------------
     def start(self, now: float) -> list[dict]:
@@ -307,7 +309,8 @@ class TutorEngine:
             return None
         self.speaking = True
         self.speech_started_at = now  # still talking: keep the stall timer quiet
-        if self.mode != "read" or self.tutor_busy or self.p >= self.N:
+        follow_chunk = self.mode == "chunk" and self.cfg.follow_ahead and self.fix_resume is None
+        if (self.mode != "read" and not follow_chunk) or self.tutor_busy or self.p >= self.N:
             return None
         tokens = tokenize(text)
         if not tokens:
@@ -565,6 +568,7 @@ class TutorEngine:
         self.fix_resume = (self.line, self.p)
         self.mode = "chunk"
         self.chunks = steps
+        self.chunk_halves = set()
         self.chunk_try = 0
         self.chunk_rechecked = False
         self.chunk_hold = None
@@ -850,7 +854,7 @@ class TutorEngine:
         self._log(now, "break_requested")
         self.paused = True
         self.pending = []
-        return [self._say(now, "break", lead or [("phrase", "take_break")]), {"type": "pause"}]
+        return [self._say(now, "break", lead or [self._c("take_break", "take_break")]), {"type": "pause"}]
 
     # ----- INDIVIDUAL_WORD_CORRECTION ------------------------------------------
     def _start_correction(self, errs: list[int], now: float) -> list[dict]:
@@ -1127,7 +1131,8 @@ class TutorEngine:
         start, end = self._line_range(self.line)
         tries = self.line_tries.get(self.line, 0)
         ctx = {"language": self.text.language, "line": self.text.lines[min(self.line, self.n_lines - 1)],
-               "word": self.words[min(self.p, self.N - 1)].display, "mode": self.mode, "tries_on_line": tries}
+               "word": self.words[min(self.p, self.N - 1)].display, "mode": self.mode, "tries_on_line": tries,
+               "recent_replies": self.recent_replies[-3:]}
         self._log(now, "converse", heard=heard)
         return [{"type": "converse", "heard": heard, "context": ctx}]
 
@@ -1141,8 +1146,19 @@ class TutorEngine:
         intent, strategy = res["intent"], res["strategy"]
         self.understood.append({"heard": heard, "intent": intent, "strategy": strategy})
         self._log(now, "understood", intent=intent, strategy=strategy, source=res.get("source"))
-        lead = [("text", res["reply"])] if res.get("reply") else [("phrase", res.get("phrase", "comfort"))]
+        reply = res.get("reply")
+        if reply and reply not in self.recent_replies:
+            lead = [("text", reply)]
+            self.recent_replies = (self.recent_replies + [reply])[-5:]
+        elif res.get("coach") or reply:  # no model reply, or the model repeated itself: a varied wording
+            sit = res.get("coach") or {"let_child_read": "go_ahead", "break": "take_break",
+                                       "repeat_line": "sure_listen"}.get(strategy, "comfort")
+            lead = [self._c(sit, res.get("phrase", "comfort"))]
+        else:
+            lead = [("phrase", res.get("phrase", "comfort"))]
         start, end = self._line_range(self.line)
+        if strategy == "let_child_read" or intent == "ready_to_read":
+            return self._let_child_read(now, lead)
         if self.mode == "drill" and self.drill:  # practising one word: just help with that word
             w = self.drill[0]
             if strategy == "break":
@@ -1172,6 +1188,42 @@ class TutorEngine:
         return [self._say(now, "understood", lead + ([self._c("your_turn", "now_you_try")] if strategy == "answer_then_continue" else []),
                           intent=intent)]
 
+    def _let_child_read(self, now: float, lead: list) -> list[dict]:
+        """"I've got it, can I say the whole thing?" Yes: MYNAH stops helping and listens.
+
+        Word by word or after a correction: the child reads the line from its start. Fixing an
+        earlier slip: back to where they had stopped. Practising tricky words at the end: on to
+        reading the whole text again."""
+        L = self.line
+        start, end = self._line_range(L)
+        self._log(now, "let_child_read", mode=self.mode)
+        if self.mode == "drill" and self.phase == "end_practice" and self.drill:
+            self.drill = self.drill[:1]
+            acts = self._end_practice_next(now, praise=True)  # straight to reading it all again
+            for a in acts:
+                if a.get("type") == "say" and a.get("kind") == "read_again":
+                    a["parts"] = lead + a["parts"][1:]
+            return acts
+        if self.mode == "chunk" and self.fix_resume is not None:
+            self.chunks = []
+            L, p = self.fix_resume
+            self.fix_resume = None
+            self.line, self.p = L, p
+        else:
+            self.p = start
+        self.mode = "read"
+        self.chunks, self.drill = [], []
+        self.chunk_try, self.chunk_hold = 0, None
+        self.repeat = self.line in self.scaffolded or self.line_tries.get(self.line, 0) > 0
+        self.line_errors = {j for j in self.line_errors if j < self.p}
+        self.pending, self.free = [], set()
+        self.stall_level = 0
+        self.silent_count = 0
+        if self.cfg.line_attempts and self.line in self.scaffolded:
+            self.line_tries[self.line] = max(self.line_tries.get(self.line, 0), self.cfg.line_attempts - 2)
+        self._set_state("CHILD_READING", now, line=self.line, child_led=True)
+        return [{"type": "progress"}, self._say(now, "go_ahead", lead)]
+
     # ----- word by word, then build back up (scaffolding) ---------------------------
     def _chunk_plan(self, start: int, end: int) -> list[tuple[int, int]]:
         """Small steps, then halves for long lines; the whole line comes last, read normally.
@@ -1179,8 +1231,14 @@ class TutorEngine:
         Up to 6 words: one word at a time, except that tiny words ("the", "a", "से") go with the
         next word (said alone, speech models mishear them). Longer lines go two words at a time."""
         n = end - start
+        steps = self._word_steps(start, end, 1 if n <= 6 else 2)
+        if n >= 5:
+            mid = start + (n + 1) // 2
+            steps += [(start, mid), (mid, end)]
+        return steps
+
+    def _word_steps(self, start: int, end: int, size: int) -> list[tuple[int, int]]:
         steps, j = [], start
-        size = 1 if n <= 6 else 2
         while j < end:
             k = min(end, j + size)
             while k < end and all(self.words[x].short and len(self.words[x].loose) <= 3 for x in range(j, k)):
@@ -1189,9 +1247,6 @@ class TutorEngine:
                 k = end  # don't leave a tiny word alone at the end
             steps.append((j, k))
             j = k
-        if n >= 5:
-            mid = start + (n + 1) // 2
-            steps += [(start, mid), (mid, end)]
         return steps
 
     def _start_chunks(self, now: float, lead: list) -> list[dict]:
@@ -1199,6 +1254,9 @@ class TutorEngine:
         start, end = self._line_range(L)
         self.scaffolded.add(L)
         self.chunks = self._chunk_plan(start, end)
+        n = end - start
+        mid = start + (n + 1) // 2
+        self.chunk_halves = {(start, mid), (mid, end)} if n >= 5 else set()
         self.chunk_try = 0
         self.chunk_rechecked = False
         self.line_had_help.add(L)
@@ -1250,12 +1308,87 @@ class TutorEngine:
         missing = [j for j in range(a, b) if j not in got and j not in unsure]
         return got, unsure, missing
 
+    def _chunk_reach(self, tokens: list[str], a: int) -> int:
+        """How far the child read correctly, in order, from word a (the step's first word).
+
+        Words the child re-read before a are skipped over; the first wrong or missing word stops
+        the count. A word the speech model may have misheard (sound-alike) still counts: it is
+        judged properly once the reading is followed."""
+        al = align(tokens, self.words, a, self.cfg.align)
+        k = a
+        self._reach_slip = False
+        for op in self._vet_ops(al.ops, tokens):
+            kind = op[0]
+            if kind == "ins":
+                continue
+            if kind == "match":
+                if max(op[2]) < k:
+                    continue  # re-reading words before the step
+                if min(op[2]) <= k:
+                    k = max(op[2]) + 1
+                    continue
+                break
+            idx = op[2] if kind == "sub" else op[1]
+            if idx < k:
+                continue
+            if (kind == "sub" and idx == k and self.cfg.confident_only
+                    and self._maybe_misheard(tokens[op[1]], idx, min(op[3], 0.84))):
+                k += 1
+                continue
+            self._reach_slip = kind == "sub"  # stopped by a word read wrong, not by stopping
+            break
+        return k
+
+    def _read_ahead(self, tokens: list[str], a: int, b: int, reach: int, now: float) -> list[dict]:
+        """In word-by-word mode the child said more than the step: adapt to what they read.
+
+        Up to the end of the line (or past it): word by word is over. The words are followed as
+        normal reading, so the line finishes, a slip is corrected, and the child is followed into
+        the next lines. Part of the way: the steps they covered are done, and word by word
+        carries on from the word where they stopped."""
+        L = self.line
+        start, end = self._line_range(L)
+        self._log(now, "read_ahead", frm=a, to=reach, heard=" ".join(tokens))
+        self.counts["attempts"] += 1
+        self.silent_count = 0
+        self.chunk_try = 0
+        self.chunk_rechecked = False
+        if reach >= end:
+            self.mode = "read"
+            self.chunks = []
+            self.repeat = True  # read right after struggling: a comeback cheer at the line end
+            self.p = a
+            self.stall_level = 0
+            self.free = set(range(a, b))  # MYNAH just said these
+            self.line_errors = set()
+            self.pending = []
+            if self.cfg.line_attempts:
+                self.line_tries[L] = max(self.line_tries.get(L, 0), self.cfg.line_attempts - 2)
+            self._set_state("CHILD_READING", now, line=L, read_ahead=a)
+            return self._read(tokens, now)
+        for j in range(a, reach):
+            self._mark(j, HELPED)
+        # the rest of the plan, rebuilt from the word where the child stopped
+        size = 1 if end - start <= 6 else 2
+        self.chunks = self._word_steps(reach, end, size) + [h for h in sorted(self.chunk_halves) if h[1] > reach]
+        nxt = self.chunks[0]
+        self.p = nxt[0]
+        if self._reach_slip:  # they read on and then misread a word: "Almost! Listen:" and that word
+            lead = self.coach.part("slip_1") if self.coach else ("phrase", "try_again")
+        else:
+            lead = self._c("word_ok", "word_ok")
+        return [{"type": "progress"}, self._say(now, "chunk", [lead, ("span", *nxt)], chunk=list(nxt))]
+
     def _chunk_attempt(self, tokens: list[str], now: float, final: bool = False) -> list[dict]:
         a, b = self.chunks[0]
         if self.cfg.strict_words:
             if self.chunk_hold and now - self.chunk_hold["at"] <= self.cfg.chunk_join_s + 1.0:
                 tokens = self.chunk_hold["tokens"] + tokens  # the rest of a step said in two breaths
             self.chunk_hold = None
+            if self.cfg.follow_ahead and self.fix_resume is None and not self.fragment:
+                reach = self._chunk_reach(tokens, a)
+                if reach > b:  # the child said more than this step: follow them, not the plan
+                    return self._read_ahead(tokens, a, b, reach, now)
             got, unsure, missing = self._chunk_check(tokens, a, b)
             # a long step may lose one tiny word ("the", "है") to the speech model; nothing else
             ok = not missing or (b - a >= 3 and len(missing) == 1 and self.words[missing[0]].short)
@@ -1272,7 +1405,8 @@ class TutorEngine:
             hit = sum(1 for w in want if any((t in w.aliases) or similarity(t, w.norm) >= thr
                                              or similarity(t, w.loose) >= thr or sounds_same(t, w.norm) for t in tokens))
             ok, unsure, missing = hit >= (1 if b - a == 1 else max(1, round(0.7 * (b - a)))), [], []
-        if not ok and len(tokens) >= 2 and hit == 0 and self.cfg.converse:
+        talk = len(tokens) >= 2 and hit == 0 or (self.cfg.strict_words and len(tokens) >= 4 and hit / len(tokens) < 0.4)
+        if not ok and talk and self.cfg.converse:
             return self._converse(" ".join(tokens), now)  # talking, not repeating
         self.counts["attempts"] += 1
         self.silent_count = 0

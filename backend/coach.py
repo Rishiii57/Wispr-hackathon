@@ -35,10 +35,18 @@ SITUATIONS = {
     "go_slow": "gentle", "slip_1": "gentle", "slip_again": "gentle", "many_slips": "gentle",
     "chunk_retry": "gentle", "chunk_skip": "warm", "move_on": "warm", "gentle_model": "warm",
     "recheck": "calm", "uncertain": "calm", "take_time": "calm", "fix_earlier": "warm", "carry_on": "cheer",
+    "go_ahead": "cheer", "comfort": "gentle", "sure_listen": "warm", "take_break": "calm",
 }
 
 LINES = {
     "en-IN": {
+        "go_ahead": ["Yes, please go ahead! I'm listening.", "Of course! Read it all, I'm right here.",
+                     "Sure! Show me, I'm listening.", "Go for it! I'm all ears.", "Yes! You read, I'll listen."],
+        "comfort": ["It's okay! Learning is hard sometimes. I'm right here with you.", "No worries at all. We'll do it together.",
+                    "That's alright! Even big readers get stuck. Let's go slowly.", "Don't worry, I'll help you."],
+        "sure_listen": ["Of course! Listen.", "Sure, here it is again:", "Okay! Listen carefully:"],
+        "take_break": ["That's okay. We can take a little break.", "Sure, let's rest for a bit. Say 'let's go' when you're ready.",
+                       "Okay, a small break! I'll wait for you."],
         "fix_earlier": ["Lovely reading! Just one little fix:", "Great going! Let's fix one word quickly:",
                         "So good! One tiny fix first:"],
         "carry_on": ["Now carry on from where you stopped!", "Great! Keep going from where you were.", "Perfect! Now read on."],
@@ -93,6 +101,13 @@ LINES = {
                       "Whenever you're ready, I'm here."],
     },
     "hi-IN": {
+        "go_ahead": ["हाँ, बिल्कुल! पढ़ो, मैं सुन रही हूँ।", "ज़रूर! पूरा बोलो, मैं यहीं हूँ।", "हाँ हाँ, चलो पढ़ो! मैं ध्यान से सुन रही हूँ।",
+                     "बहुत बढ़िया! अब तुम पढ़ो, मैं सुनती हूँ।", "हाँ, एक साथ बोलो! मैं यहीं हूँ।"],
+        "comfort": ["कोई बात नहीं! सीखना कभी-कभी मुश्किल होता है। मैं तुम्हारे साथ हूँ।", "बिल्कुल चिंता मत करो, हम साथ में करेंगे।",
+                    "कोई बात नहीं! बड़े-बड़े भी अटकते हैं। चलो धीरे-धीरे।", "घबराओ मत, मैं मदद करती हूँ।"],
+        "sure_listen": ["हाँ ज़रूर! सुनो।", "ठीक है, फिर से सुनो:", "अच्छा! ध्यान से सुनो:"],
+        "take_break": ["कोई बात नहीं। थोड़ा आराम कर लेते हैं।", "ठीक है, थोड़ा आराम करो। तैयार हो तो 'चलो' बोलना।",
+                       "अच्छा, छोटा सा ब्रेक! मैं इंतज़ार करती हूँ।"],
         "fix_earlier": ["बहुत बढ़िया पढ़ा! बस एक छोटी सी बात:", "शाबाश! एक शब्द जल्दी से ठीक करें:", "बहुत अच्छे! पहले एक छोटा सा सुधार:"],
         "carry_on": ["अब वहीं से आगे पढ़ो, जहाँ छोड़ा था!", "बढ़िया! अब आगे पढ़ते चलो।", "एकदम सही! अब आगे पढ़ो।"],
         "cheer_fast": ["वाह, इतना तेज़ और इतना साफ़!", "अरे वाह, एकदम रेलगाड़ी जैसी रफ़्तार!", "तेज़ भी और सही भी, कमाल है!",
@@ -136,6 +151,13 @@ LINES = {
                       "जब तैयार हो, मैं यहीं हूँ।"],
     },
     "gu-IN": {
+        "go_ahead": ["હા, ચોક્કસ! વાંચ, હું સાંભળું છું.", "જરૂર! આખું બોલ, હું અહીં જ છું.", "હા હા, ચાલ વાંચ! હું ધ્યાનથી સાંભળું છું.",
+                     "સરસ! હવે તું વાંચ, હું સાંભળું છું.", "હા, એક સાથે બોલ! હું અહીં જ છું."],
+        "comfort": ["કંઈ વાંધો નહીં! શીખવું ક્યારેક અઘરું હોય. હું તારી સાથે છું.", "જરાય ચિંતા ન કર, આપણે સાથે કરીશું.",
+                    "કંઈ વાંધો નહીં! મોટા પણ અટકે છે. ચાલો ધીમે ધીમે.", "ગભરાઈશ નહીં, હું મદદ કરું છું."],
+        "sure_listen": ["હા, ચોક્કસ! સાંભળ.", "સારું, ફરીથી સાંભળ:", "ભલે! ધ્યાનથી સાંભળ:"],
+        "take_break": ["કંઈ વાંધો નહીં. થોડો આરામ કરી લઈએ.", "સારું, થોડો આરામ કર. તૈયાર હોય ત્યારે 'ચાલો' બોલજે.",
+                       "ભલે, નાનો બ્રેક! હું રાહ જોઉં છું."],
         "fix_earlier": ["ખૂબ સરસ વાંચ્યું! બસ એક નાની વાત:", "શાબાશ! એક શબ્દ ઝટપટ સુધારીએ:", "બહુ સરસ! પહેલાં એક નાનો સુધારો:"],
         "carry_on": ["હવે જ્યાંથી છોડ્યું હતું, ત્યાંથી આગળ વાંચ!", "સરસ! હવે આગળ વાંચતા જાઓ.", "એકદમ સાચું! હવે આગળ વાંચ."],
         "cheer_fast": ["વાહ, આટલું ઝડપી અને આટલું ચોખ્ખું!", "અરે વાહ, એકદમ ટ્રેન જેવી ઝડપ!", "ઝડપી પણ અને સાચું પણ, કમાલ છે!",

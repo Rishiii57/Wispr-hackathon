@@ -27,7 +27,7 @@ Without Docker, see [SETUP.md](SETUP.md) (Python 3.10+, about 10 minutes).
 1. **Pick a text.** 25 texts: 13 traditional rhymes for Nursery, LKG and UKG, and 12 poems and passages for Classes 1 to 4, across the three languages. The library shows the easiest first.
 2. **MYNAH says hello.** For older children she names the text and says "your turn". For the youngest she reads each line first and the child says it after her (echo reading).
 3. **The child reads; MYNAH follows.** The word the child is on lights up as they say it. A child who reads several lines, or the whole poem, in one breath is followed to wherever they stop. MYNAH never sends them back to a line they have already read.
-4. **Stuck?** After a pause that adapts to the child's own thinking time, MYNAH gives the next two or three words. Still stuck: she goes one word at a time and builds back up to the whole line. Silence is never a mistake.
+4. **Stuck?** After a pause that adapts to the child's own thinking time, MYNAH gives the next two or three words. Still stuck: she goes one word at a time and builds back up to the whole line. Silence is never a mistake. Word by word is never a fixed script: a child who says more than the step is followed. Reading on to the end of the line ends word by word; stopping part-way picks it up from the word where they stopped.
 5. **A wrong or skipped word?** MYNAH says it correctly together with the two words before it, and the child restarts from there. If the child has already read on past the line, she waits until they stop, fixes that word ("Lovely reading! Just one little fix: …"), and then they carry on from where they stopped. The second time, she slows down to one word at a time. After three tries she moves on and keeps the word for later.
 6. **Lots of mistakes in one line?** MYNAH reads the whole line first, then the child reads it.
 7. **End of the text.** MYNAH practises the tricky words one by one, then the child reads the whole text again.
@@ -41,7 +41,10 @@ Without Docker, see [SETUP.md](SETUP.md) (Python 3.10+, about 10 minutes).
 | "help", "madad", "મદદ" | gives the next words straight away |
 | "next", "aage", "આગળ" | moves to the next line (kept for later) |
 | "I'm tired", "bas", "થાકી ગયો" | takes a break; "chalo" or "let's go" resumes |
+| "I've got it, can I say the whole thing?", "मेरे को आ गया, मैं पूरा बोल दूँ?", "મને આવડી ગયું, હું આખું બોલું?" | "Yes, go ahead, I'm listening!" (a different wording each time), then she stops helping and lets the child read it themselves |
 | "I don't know this word", "it's too hard", "what is a nest?" | understands what the child means, answers warmly, and picks the right kind of help |
+
+MYNAH's answers vary like a real teacher's: the Sarvam model is told its recent replies so it never repeats one, and without a key each kind of answer has several wordings.
 
 ## A teacher's voice, not a robot's
 
@@ -102,10 +105,10 @@ Browser ◀── live highlight + state + MYNAH's clips ◀── Sarvam / Gnan
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest -q          # 105 tests, no API calls
+.venv/bin/python -m pytest -q          # 119 tests, no API calls
 ```
 
-The tests cover the matcher, every teaching rule, the coach's variety and timing, reading several lines in one breath, and the leniency cases, for example "फूल मिलते हैं" must not pass for "फूल खिलते हैं".
+The tests cover the matcher, every teaching rule, the coach's variety and timing, reading several lines in one breath, reading ahead during word by word, "can I read it myself?" in all three languages, and the leniency cases, for example "फूल मिलते हैं" must not pass for "फूल खिलते हैं".
 
 ```bash
 .venv/bin/python -m eval.mynah_replay  # MYNAH's rules on recorded readings, no API calls

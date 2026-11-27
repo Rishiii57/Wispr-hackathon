@@ -82,7 +82,7 @@ Get a key at https://dashboard.sarvam.ai. `.env` is listed in `.gitignore`, so g
 .venv/bin/python -m pytest -q
 ```
 
-(Windows: `.venv\Scripts\python -m pytest -q`.) You should see `105 passed`.
+(Windows: `.venv\Scripts\python -m pytest -q`.) You should see `119 passed`.
 
 ### 6. Start the app
 
@@ -105,7 +105,8 @@ Get a key at https://dashboard.sarvam.ai. `.env` is listed in `.gitignore`, so g
    - read two or three lines in one go, with one slip (MYNAH follows you, fixes the slip when you stop, then you carry on);
    - read a word wrong, for example "मिलते" for "खिलते" (MYNAH corrects it);
    - stop mid-line (MYNAH helps);
-   - say "phir se", "help", "next" or "I'm tired".
+   - say "phir se", "help", "next" or "I'm tired";
+   - when MYNAH goes word by word, say the whole line instead, or say "मेरे को आ गया, मैं पूरा बोल दूँ?" (MYNAH lets you read it yourself).
 4. **Listen first** has MYNAH read the whole text aloud before you start.
 
 The microphone only works on `localhost` or an `https://` address. Opening the app as `http://<some-ip>:8765` from another device will block it.

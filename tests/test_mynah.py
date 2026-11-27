@@ -430,3 +430,156 @@ def test_no_fix_while_the_child_is_still_reading_on():
     bad = _clean(BAG, 0, lw[2][1]).replace("खिलते", "मिलते")
     eng, acts = simulate(BAG, [(1, "ss", ""), (7, "tr", bad, 6000), (7.6, "ss", "")], until=9, cfg=M())
     assert not says(acts) and eng.fixups  # waiting: the child started the next line
+
+
+# ---- word by word adapts to a child who reads ahead -----------------------------------------------
+def _word_by_word(text, line=0):
+    eng = TutorEngine(text, M())
+    eng.state = "CHILD_READING"
+    eng.line, eng.p = line, text.line_words[line][0]
+    eng._start_chunks(0, [])
+    return eng
+
+
+def _child(eng, text, t, dur=1.5):
+    """The child speaks for `dur` seconds, starting a second after MYNAH stopped talking."""
+    eng.on_tutor_audio_end(t - dur - 1.0)
+    return eng.on_transcript(text, t, 150, dur * 1000)
+
+
+def test_word_by_word_child_reads_the_rest_of_the_line_hindi():
+    eng = _word_by_word(BAG)
+    _child(eng, "मीना के", 5, 1)
+    assert eng.chunks[0] == (2, 4)  # "घर के"
+    _child(eng, "घर के पीछे एक बगीचा है", 8, 2)
+    assert eng.mode == "read" and eng.line == 1 and eng.p == BAG.line_words[1][0]
+    out = eng.tick(9.5)  # the child pauses: now the comeback cheer
+    assert out and out[0]["kind"] == "praise" and out[0]["parts"][0][:2] == ("coach", "cheer_comeback")
+
+
+def test_word_by_word_child_reads_part_way_carries_on_from_where_they_stopped():
+    eng = _word_by_word(BAG)
+    out = _child(eng, "मीना के घर के पीछे", 5, 1.5)
+    assert eng.mode == "chunk" and eng.chunks[0][0] == 5  # from "एक", not "घर के"
+    assert out[-1]["parts"][-1] == ("span", *eng.chunks[0])
+    assert (0, 4) not in eng.chunks and (4, 8) in eng.chunks  # a half already read is not repeated
+
+
+def test_word_by_word_child_reads_into_the_next_line_english():
+    eng = _word_by_word(KITE)
+    _child(eng, "i have", 5, 0.8)
+    _child(eng, "a kite of red and blue it flies up high", 8, 2.5)
+    assert eng.mode == "read" and eng.line == 1 and eng.p == 12  # followed into line 2, after "high"
+    assert all(eng.status[j] in ("read", "helped") for j in range(0, 12))
+
+
+def test_word_by_word_child_reads_the_whole_line_gujarati():
+    gu = LIB["gu-patang"]
+    eng = _word_by_word(gu)
+    a, b = gu.line_words[0]
+    _child(eng, " ".join(w.display.strip("।,.!?") for w in gu.words[a:b]), 5, 2)
+    assert eng.mode == "read" and eng.line == 1
+
+
+def test_word_by_word_child_reads_ahead_with_a_slip_is_corrected_at_the_slip():
+    eng = _word_by_word(BAG, line=1)
+    a, b = BAG.line_words[1]
+    out = _child(eng, "उसमें लाल और पीले फूल मिलते हैं", 5, 2.5)
+    says_ = [x for x in out if x["type"] == "say"]
+    # read on well, then misread "खिलते": word by word picks up right at that word
+    assert eng.mode == "chunk" and eng.chunks[0] == (a + 5, b)  # "खिलते हैं"
+    assert says_[0]["parts"][0][:2] == ("coach", "slip_1") and says_[0]["parts"][1] == ("span", a + 5, b)
+    assert len(eng.chunks) == len(set(eng.chunks))  # no step twice
+
+
+def test_word_by_word_child_reads_the_whole_line_with_a_slip_is_corrected():
+    eng = _word_by_word(KITE)
+    out = _child(eng, "i have a bike of red and blue", 5, 2.5)
+    assert eng.mode == "chunk" and eng.chunks[0][0] == 3  # the slip "kite" is where they continue
+    assert [x for x in out if x["type"] == "say"][0]["parts"][0][:2] == ("coach", "slip_1")
+
+
+def test_word_by_word_child_restarts_from_the_line_start_and_reads_on():
+    eng = _word_by_word(BAG)
+    _child(eng, "मीना के", 5, 1)
+    _child(eng, "मीना के घर के पीछे एक", 8, 2)  # back to the start, then further
+    assert eng.mode == "chunk" and eng.chunks[0] == (6, 8)  # "बगीचा है"
+
+
+def test_saying_just_the_step_still_goes_step_by_step():
+    eng = _word_by_word(BAG)
+    _child(eng, "मीना के", 5, 1)
+    assert eng.mode == "chunk" and eng.chunks[0] == (2, 4)
+
+
+# ---- "I've got it, can I say the whole thing?" -------------------------------------------------------
+def test_rules_understand_ready_to_read_in_three_languages():
+    from backend.understand import rules
+    for heard, lang in [("I get it now, can I say the whole thing?", "en-IN"), ("let me read it by myself", "en-IN"),
+                        ("मेरे को आ गया, मैं पूरा बोल दूँ क्या, पूरा एक साथ?", "hi-IN"), ("mere ko aa gaya, main poora bol doon", "hi-IN"),
+                        ("મને આવડી ગયું, હું આખું બોલું?", "gu-IN")]:
+        r = rules(heard, lang)
+        assert r and r["intent"] == "ready_to_read" and r["strategy"] == "let_child_read" and r["coach"] == "go_ahead", heard
+    assert rules("I can't do it, it's too hard", "en-IN")["intent"] == "frustrated"
+    assert rules("मुझे नहीं आता", "hi-IN")["intent"] == "dont_know"
+
+
+def test_ready_to_read_in_word_by_word_lets_the_child_read_the_line():
+    from backend.understand import rules
+    eng = _word_by_word(BAG)
+    _child(eng, "मीना के", 5, 1)
+    heard = "मेरे को आ गया मैं पूरा बोल दूँ क्या पूरा एक साथ"
+    out = _child(eng, heard, 10, 2.5)  # contains "एक", a word of the text: still talk
+    assert out and out[0]["type"] == "converse"
+    out = eng.respond(rules(heard, "hi-IN"), heard, 10.5)
+    s = [a for a in out if a["type"] == "say"]
+    assert s[0]["kind"] == "go_ahead" and s[0]["parts"][0][:2] == ("coach", "go_ahead")
+    assert eng.mode == "read" and eng.p == 0 and not eng.chunks
+    _child(eng, "मीना के घर के पीछे एक बगीचा है", 15, 2.5)
+    assert eng.line == 1  # read it themselves
+
+
+def test_ready_to_read_replies_vary():
+    from backend.understand import rules
+    seen = []
+    for k in range(3):
+        eng_line = _word_by_word(KITE)
+        eng_line.coach.rng.seed(k)
+        out = eng_line.respond(rules("i got it, can i read it", "en-IN"), "i got it", 2)
+        seen.append(out[-1]["parts"][0][2])
+    eng = _word_by_word(KITE)
+    picks = [eng.respond(rules("i got it, can i read it", "en-IN"), "x", 2 + k)[-1]["parts"][0][2] for k in range(5)]
+    assert len(set(picks)) == 5  # five different wordings in a row
+
+
+def test_the_model_repeating_itself_gets_a_varied_wording_instead():
+    eng = _word_by_word(KITE)
+    res = {"intent": "ready_to_read", "strategy": "let_child_read", "reply": "Yes, go ahead!", "source": "llm"}
+    first = eng.respond(res, "x", 2)[-1]["parts"][0]
+    eng._start_chunks(3, [])
+    second = eng.respond(res, "x", 4)[-1]["parts"][0]
+    assert first == ("text", "Yes, go ahead!") and second[:2] == ("coach", "go_ahead")
+
+
+def test_ready_to_read_during_end_practice_goes_to_reading_it_all_again():
+    bad = "have a bike of red and blue"
+    script = [(1, "ss", ""), (3, "tr", "i " + bad), (8, "tr", bad), (13, "tr", bad), (18, "tr", bad),
+              (22, "tr", "it flies up high the whole day through"), (26, "tr", "it dances with the morning breeze"),
+              (30, "tr", "above the roofs and tall green trees")]
+    from dataclasses import replace as _r
+    from backend.understand import rules
+    eng, _ = simulate(KITE, script, until=33, cfg=_r(M(), scaffold=False))
+    assert eng.phase == "end_practice"
+    out = eng.respond(rules("i know it, let me read the whole thing", "en-IN"), "x", 34)
+    s = [a for a in out if a["type"] == "say"]
+    assert s[0]["kind"] == "read_again" and s[0]["parts"][0][:2] == ("coach", "go_ahead") and eng.round == 2
+
+
+def test_every_kind_mynah_says_has_a_label_on_the_page():
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    kinds = set(re.findall(r'_say\(now, "([a-z_]+)"', (root / "backend/tutor.py").read_text()))
+    kinds |= {"praise", "milestone", "model_word"}  # chosen at run time by the coach
+    page = (root / "frontend/app.js").read_text()
+    assert not [k for k in kinds if not re.search(rf"^  {k}: {{", page, re.M)]
