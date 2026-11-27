@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+cache/sessions/
+cache/usage.json
+cache/tts/*.part
+# synthetic test audio is rebuilt from the TTS cache by eval/make_testset.py (no API calls)
+eval/testset/*/*.wav
+cache/tts_offline/
+eval/testset/*/aug_*.wav

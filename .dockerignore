@@ -1,0 +1,6 @@
+.venv
+.env
+cache/sessions
+cache/usage.json
+**/__pycache__
+eval/testset/*/*.wav
