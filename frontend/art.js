@@ -50,35 +50,38 @@ const Art = (() => {
      <circle r="3.5" fill="#FFD84D"/></g>`;
 
   // ---------------------------------------------------------------- MYNAH, the mynah bird mascot
+  // An Indian (common) mynah: brown body, black head with a little crest, yellow eye patches,
+  // beak and legs, white wing patches and tail tip.
   // (the class names stay "owl-*" so the existing listening / talking / happy animations apply)
   const owl = (cls = "") =>
     svg("0 0 200 210", `
       <ellipse cx="100" cy="203" rx="56" ry="6" fill="#000" opacity=".1"/>
       <g class="owl-bob">
-        <path d="M84 178 L70 206 L100 196 L130 206 L116 178 Z" fill="#3A2A22" stroke="${O}" stroke-width="3" stroke-linejoin="round"/>
-        <g class="owl-wing owl-wing-l"><path d="M38 100 C8 120 12 166 44 182 C54 162 58 130 50 104 Z" fill="#4E3022" stroke="${O}" stroke-width="3" stroke-linejoin="round"/><path d="M24 150 C30 160 38 168 46 172 C48 162 48 154 46 146 Z" fill="#fff" stroke="${O}" stroke-width="2"/></g>
-        <g class="owl-wing owl-wing-r"><path d="M162 100 C192 120 188 166 156 182 C146 162 142 130 150 104 Z" fill="#4E3022" stroke="${O}" stroke-width="3" stroke-linejoin="round"/><path d="M176 150 C170 160 162 168 154 172 C152 162 152 154 154 146 Z" fill="#fff" stroke="${O}" stroke-width="2"/></g>
-        <path d="M100 30 C150 30 172 70 170 120 C168 168 140 196 100 196 C60 196 32 168 30 120 C28 70 50 30 100 30 Z" fill="#7A4A2C" stroke="${O}" stroke-width="3"/>
-        <path d="M100 30 C148 30 170 66 169 108 C140 122 60 122 31 108 C30 66 52 30 100 30 Z" fill="#2B2730"/>
-        <path d="M100 30 C150 30 172 70 170 120 C168 168 140 196 100 196 C60 196 32 168 30 120 C28 70 50 30 100 30 Z" fill="none" stroke="${O}" stroke-width="3"/>
-        <path d="M88 34 Q90 12 100 24 Q106 8 112 32" fill="#2B2730" stroke="${O}" stroke-width="3" stroke-linejoin="round"/>
-        <path d="M100 124 C130 124 142 148 140 168 C136 188 118 194 100 194 C82 194 64 188 60 168 C58 148 70 124 100 124 Z" fill="#9A6440"/>
-        <path d="M80 146 q6 7 12 0 M98 146 q6 7 12 0 M89 164 q6 7 12 0 M107 164 q6 7 12 0" fill="none" stroke="#B98258" stroke-width="2.5" stroke-linecap="round"/>
-        <ellipse cx="72" cy="90" rx="28" ry="25" fill="#FFC93C" stroke="${O}" stroke-width="2.5"/><ellipse cx="128" cy="90" rx="28" ry="25" fill="#FFC93C" stroke="${O}" stroke-width="2.5"/>
+        <path d="M66 150 L30 190 L50 194 L44 204 L84 172 Z" fill="#2E2420" stroke="${O}" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M40 192 L50 194 L44 204 Z" fill="#fff" stroke="${O}" stroke-width="2" stroke-linejoin="round"/>
+        <g stroke="#E9A400" stroke-width="5" stroke-linecap="round" fill="none"><path d="M92 176 L88 200 M84 202 L96 202"/><path d="M116 178 L118 200 M112 202 L124 202"/></g>
+        <g class="owl-wing owl-wing-l"><path d="M54 100 C26 120 26 162 52 178 C66 158 70 128 64 104 Z" fill="#3E281D" stroke="${O}" stroke-width="3" stroke-linejoin="round"/><path d="M38 152 C42 162 48 170 54 172 C58 162 58 154 56 146 Z" fill="#fff" stroke="${O}" stroke-width="2"/></g>
+        <ellipse cx="100" cy="132" rx="56" ry="56" fill="#5C3B2A" stroke="${O}" stroke-width="3"/>
+        <ellipse cx="112" cy="150" rx="34" ry="34" fill="#7A5038"/>
+        <path d="M100 142 q6 6 12 0 M114 156 q6 6 12 0 M98 164 q6 6 12 0" fill="none" stroke="#94664A" stroke-width="2.5" stroke-linecap="round"/>
+        <g class="owl-wing owl-wing-r"><path d="M128 112 C160 118 170 150 152 178 C134 168 122 142 124 116 Z" fill="#3E281D" stroke="${O}" stroke-width="3" stroke-linejoin="round"/><path d="M150 152 C152 162 150 170 146 176 C140 168 138 160 138 152 Z" fill="#fff" stroke="${O}" stroke-width="2"/></g>
+        <path d="M112 30 C136 22 160 40 160 70 C160 102 138 118 112 118 C84 118 66 100 66 74 C66 48 86 32 112 30 Z" fill="#2A2322" stroke="${O}" stroke-width="3"/>
+        <path d="M114 32 Q118 14 130 18 Q124 24 126 32" fill="#2A2322" stroke="${O}" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M84 66 C84 52 104 50 110 62 C114 72 108 86 96 88 C88 88 84 78 84 66 Z" fill="#FFC21A" stroke="${O}" stroke-width="2.5"/>
+        <path d="M122 62 C126 50 144 50 148 60 C152 72 146 84 136 86 C126 86 120 74 122 62 Z" fill="#FFC21A" stroke="${O}" stroke-width="2.5"/>
         <g class="owl-eyes">
-          <circle cx="74" cy="88" r="18" fill="#fff" stroke="${O}" stroke-width="3"/>
-          <circle cx="126" cy="88" r="18" fill="#fff" stroke="${O}" stroke-width="3"/>
+          <circle cx="98" cy="68" r="11" fill="#fff" stroke="${O}" stroke-width="2.5"/>
+          <circle cx="135" cy="67" r="11" fill="#fff" stroke="${O}" stroke-width="2.5"/>
           <g class="owl-pupils">
-            <circle cx="77" cy="90" r="10" fill="${O}"/><circle cx="123" cy="90" r="10" fill="${O}"/>
-            <circle cx="81" cy="85" r="4" fill="#fff"/><circle cx="127" cy="85" r="4" fill="#fff"/>
-            <circle cx="74" cy="94" r="1.8" fill="#fff"/><circle cx="120" cy="94" r="1.8" fill="#fff"/>
+            <circle cx="100" cy="69" r="6.5" fill="${O}"/><circle cx="137" cy="68" r="6.5" fill="${O}"/>
+            <circle cx="102.5" cy="66" r="2.4" fill="#fff"/><circle cx="139.5" cy="65" r="2.4" fill="#fff"/>
           </g>
-          <g class="owl-lids"><circle cx="74" cy="88" r="18" fill="#2B2730" stroke="${O}" stroke-width="3"/><circle cx="126" cy="88" r="18" fill="#2B2730" stroke="${O}" stroke-width="3"/></g>
+          <g class="owl-lids"><circle cx="98" cy="68" r="11" fill="#2A2322" stroke="${O}" stroke-width="2.5"/><circle cx="135" cy="67" r="11" fill="#2A2322" stroke="${O}" stroke-width="2.5"/></g>
         </g>
-        <g class="owl-happy"><path d="M58 92 Q74 72 90 92 M110 92 Q126 72 142 92" fill="none" stroke="${O}" stroke-width="5" stroke-linecap="round"/></g>
-        <ellipse cx="50" cy="118" rx="9" ry="5.5" fill="#FF8FA3" opacity=".8"/><ellipse cx="150" cy="118" rx="9" ry="5.5" fill="#FF8FA3" opacity=".8"/>
-        <g class="owl-beak"><path d="M86 106 Q100 100 114 106 L101 132 Q99 134 97 131 Z" fill="#FFC21A" stroke="${O}" stroke-width="2.5" stroke-linejoin="round"/></g>
-        <g fill="#FFC21A" stroke="${O}" stroke-width="2.2"><circle cx="72" cy="196" r="6"/><circle cx="84" cy="197" r="6"/><circle cx="116" cy="197" r="6"/><circle cx="128" cy="196" r="6"/></g>
+        <g class="owl-happy"><path d="M88 70 Q98 58 108 70 M125 69 Q135 57 145 69" fill="none" stroke="${O}" stroke-width="4.5" stroke-linecap="round"/></g>
+        <ellipse cx="90" cy="96" rx="7" ry="4.5" fill="#FF8FA3" opacity=".8"/>
+        <path d="M148 76 Q170 76 184 85 Q168 90 148 90 Z" fill="#FFC21A" stroke="${O}" stroke-width="2.5" stroke-linejoin="round"/>
+        <g class="owl-beak"><path d="M149 89 Q168 90 178 88 Q166 98 150 97 Z" fill="#F2A900" stroke="${O}" stroke-width="2.5" stroke-linejoin="round"/></g>
       </g>`, `owl ${cls}`, "Mynah the bird");
 
   // ---------------------------------------------------------------- Children
