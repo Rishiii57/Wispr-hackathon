@@ -46,6 +46,22 @@ Without Docker, see [SETUP.md](SETUP.md) (Python 3.10+, about 10 minutes).
 
 MYNAH's answers vary like a real teacher's: the Sarvam model is told its recent replies so it never repeats one, and without a key each kind of answer has several wordings.
 
+## Maths with Mynah: Bhookha Saanp (the Hungry Snake)
+
+The second game on the home screen. A snake sits on a board of numbered dots. Two or three dotted paths leave its dot, each with an operation badge ("+10", "−3", "×3") and a fruit that hides where the path lands. **The child steers by saying the landing number of the path they choose.** The answer is the joystick: the snake slides along the path, eats the fruit and grows, and after 5 or 6 moves a golden egg hatches.
+
+- **Hands-free.** One tap on Start (browsers need it for sound and the mic), then the whole session is a conversation: Mynah asks, the mic opens by itself, the child answers, and Mynah praises and asks the next question in the same breath. A voice detector on the page streams audio only while the child is talking, and the child may talk over Mynah (she stops at once).
+- **Five boards, easiest first:** a line of 10 stones (+1, +2) for Nursery to UKG; 1-20 (+1..+5, −1..−3) for Class 1; the hundred board (+1, +2, +5, ±10) for Class 2, where only visited dots and the tens show their numbers; +9, +11, crossing tens and doubles for Class 3; ×2, ×3, ×5, ÷2 and skip counting for Classes 4-5.
+- **Hearing a number** (`backend/numbers.py`): digits in three scripts, number words 0-200 in Hindi, English and Gujarati in any session, spelling variants and romanised forms ("taintees"). The last number said wins ("36 नहीं 38" is 38), and counting aloud ("24, 25, 26") is praised as counting on. Only the 2-3 numbers on screen count. A number that sounds like one of them (13/30, सत्रह/सत्तर, નવ/નેવું) gets "say it once more?", never a mistake, and sound-alike numbers are never offered together.
+- **Never "wrong".** A sleepy yawn, then a help ladder of at most three tries: ask again slowly; a hint that fits the fact ("10 ahead means exactly one row down!"); then the path's dots light up while Mynah counts, she says the answer, and the fact is kept for "practise next time". "पता नहीं" goes straight to counting along, with the landing number left for the child to say.
+- **Voice commands** in all three languages: "फिर से" (again), "मदद" (help), "रुको" (wait), "चलो" (carry on), "आसान वाला" / "मुश्किल वाला" (easier / harder), "बस" (finish). Quiet thinking gets "take your time" at 6 s, a hint at 12 s, "are you there?" at 25 s and a pause at 45 s; any speech wakes the game.
+- **Adapts to the child:** three quick right answers on a kind of fact make the steps bigger, two helped answers make them smaller ("चलो, एक आसान वाला!"), and after three eggs at 80% fluent Mynah offers the bigger board.
+- **The code does every sum.** The language model (Sarvam, `understand.py` maths mode) only works out what off-script speech meant and writes a short warm reply. It is told never to say a number, and a reply containing one is dropped.
+- **Demo player:** a synthetic child that answers right, says "36 नहीं 38", counts aloud, says "पता नहीं", reaches the egg and says "बस". It runs with no microphone and no keys.
+- **Report:** stars, eggs, fast facts, facts to practise (tap one to hear it), and for parents: first-try answers, median answer time, strong facts, times Mynah helped, and anything she wasn't sure she heard.
+
+Code: `backend/math_puzzles.py` (seeded boards and paths), `backend/math_engine.py` (the voice loop, help ladder and adaptivity, clock-injected like the reading engine), `backend/math_coach.py` (Mynah's maths lines in three languages), `backend/math_demo.py`, `/ws/maths` in `backend/main.py`, and `frontend/maths.js`, `maths.css` (the Kaagaz paper look) and `voiceloop.js` (mic capture shared with reading, plus the voice detector). With no key Mynah's maths lines are joined from recorded pieces (`python -m backend.pregen --maths` records them; the browser's voice fills in until then).
+
 ## A teacher's voice, not a robot's
 
 MYNAH never repeats one sentence all session. `backend/coach.py` holds about 27 moments she can speak in, each with 3 to 6 wordings per language, chosen so the same line never comes twice in a row. What she says depends on how the reading is going:
@@ -107,10 +123,10 @@ Browser ◀── live highlight + state + MYNAH's clips ◀── Sarvam / Gnan
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest -q          # 123 tests, no API calls
+.venv/bin/python -m pytest -q          # 327 tests, no API calls
 ```
 
-The tests cover the matcher, every teaching rule, the coach's variety and timing, reading several lines in one breath, reading ahead during word by word, "can I read it myself?" in all three languages, and the leniency cases, for example "फूल मिलते हैं" must not pass for "फूल खिलते हैं".
+The tests cover the maths game (number words in three languages, the puzzle rules, the voice loop, help ladder, silence nudges, barge-in, commands, adaptivity and a full hands-free demo session), the matcher, every teaching rule, the coach's variety and timing, reading several lines in one breath, reading ahead during word by word, "can I read it myself?" in all three languages, and the leniency cases, for example "फूल मिलते हैं" must not pass for "फूल खिलते हैं".
 
 ```bash
 .venv/bin/python -m eval.mynah_replay  # MYNAH's rules on recorded readings, no API calls

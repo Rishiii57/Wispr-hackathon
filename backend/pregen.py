@@ -4,6 +4,7 @@ MYNAH's real voice: every phrase in every language, every title and line, every 
 
     python -m backend.pregen            # phrases, titles, lines, words, demo child
     python -m backend.pregen --no-words # skip the single words
+    python -m backend.pregen --maths    # only the maths game: every line piece, fruit, operation, numbers 0-200
 """
 import argparse
 import asyncio
@@ -25,8 +26,13 @@ async def main():
     ap.add_argument("--no-words", action="store_true")
     ap.add_argument("--parallel", type=int, default=3)
     ap.add_argument("--coach-only", action="store_true", help="only the coach's varied lines (backend/coach.py)")
+    ap.add_argument("--maths", action="store_true", help="only the maths game's clips (backend/math_coach.py)")
+    ap.add_argument("--dry-run", action="store_true", help="count the clips still to record; call no service")
     args = ap.parse_args()
     print(f"provider: {speech.provider}")
+    if args.maths:
+        await _maths(args)
+        return
     jobs = [(text, lang, pace, pitch, temp) for text, lang, pace, pitch, temp in all_lines()]
     for lang, phrases in ({} if args.coach_only else PHRASES).items():
         jobs += [(p, lang, 1.0) for p in phrases.values()]
@@ -57,6 +63,37 @@ async def main():
         return
     await asyncio.gather(*(run(speech.child_wav(text, lang, DEMO_SPEED)) for text, lang in _child_jobs()))
     print(f"demo child clips ready; {usage.data['tts_calls'] - before} new TTS calls, {failed} failed")
+
+
+async def _maths(args):
+    """MYNAH's maths voice: with these clips a clone with no keys joins every maths line from
+    recorded pieces (backend/main.py math_clips). Needs a speech key (Sarvam recommended)."""
+    from . import math_coach
+    from .main import _cached
+    jobs = math_coach.all_pieces()
+    todo = [j for j in jobs if not await _cached(*j)]
+    chars = sum(len(j[0]) for j in todo)
+    print(f"{len(jobs)} maths clips, {len(todo)} still to record ({chars} characters)")
+    if args.dry_run or not todo:
+        return
+    if speech.provider == "cache":
+        print("no speech key: nothing recorded (set SARVAM_API_KEY)")
+        return
+    before = usage.data["tts_calls"]
+    sem = asyncio.Semaphore(args.parallel)
+    failed = 0
+
+    async def run(j):
+        nonlocal failed
+        async with sem:
+            try:
+                await speech.get(*j)
+            except Exception as exc:
+                failed += 1
+                print("failed:", exc)
+
+    await asyncio.gather(*(run(j) for j in todo))
+    print(f"{usage.data['tts_calls'] - before} new TTS calls, {failed} failed")
 
 
 def _child_jobs():

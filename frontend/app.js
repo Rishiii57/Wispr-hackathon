@@ -197,11 +197,11 @@ document.addEventListener("click", (e) => {
 // =====================================================================================
 // Router
 // =====================================================================================
-const VIEWS = ["home", "languages", "library", "reader", "summary", "about"];
+const VIEWS = ["home", "languages", "library", "reader", "summary", "about", "maths", "mathsplay", "mathsdone"];
 
 function showView(name) {
   VIEWS.forEach((v) => $(`view-${v}`).classList.toggle("is-active", v === name));
-  const nav = name === "languages" || name === "reader" || name === "summary" ? "library" : name;
+  const nav = name === "languages" || name === "reader" || name === "summary" ? "library" : name.startsWith("maths") ? "home" : name;
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("is-active", a.dataset.nav === nav && a.closest(".navpill")));
   window.scrollTo({ top: 0, behavior: "instant" });
   $("main").focus({ preventScroll: true });
@@ -212,7 +212,14 @@ async function route() {
   const [page, arg] = parts;
   if (page !== "read" && app.running) { app.leaving = true; stopSession(); }
   if (page !== "read") { stopListen(); stopHint(); }
+  Maths.leave(page === "maths" ? arg : null); // the maths game stops when its page is left
+  Maths.theme(page === "maths");
   switch (page) {
+    case "maths":
+      if (arg === "play") { showView("mathsplay"); Maths.play(parts[2]); }
+      else if (arg === "done") { showView("mathsdone"); Maths.done(); }
+      else { showView("maths"); Maths.picker(); }
+      break;
     case "languages":
       showView("languages");
       await withLibrary(() => renderLangGrid("pageLangs"));
@@ -479,15 +486,7 @@ function resetReaderUI() {
 // =====================================================================================
 // Audio
 // =====================================================================================
-const WORKLET = `
-class Capture extends AudioWorkletProcessor {
-  process(inputs) {
-    const ch = inputs[0] && inputs[0][0];
-    if (ch) this.port.postMessage(ch.slice(0));
-    return true;
-  }
-}
-registerProcessor("capture", Capture);`;
+// WORKLET and Resampler (the microphone capture) live in voiceloop.js, shared with the maths game.
 
 async function ensureAudio() {
   if (!app.ctx) {
@@ -500,37 +499,6 @@ async function ensureAudio() {
   }
   if (app.ctx.state === "suspended") await app.ctx.resume();
   return app.ctx;
-}
-
-// Streaming linear resampler: any input rate -> 16 kHz Int16 frames of 512 samples.
-class Resampler {
-  constructor(inRate, onFrame) {
-    this.step = inRate / 16000;
-    this.pos = 0;
-    this.prev = 0;
-    this.frame = new Int16Array(FRAME_SAMPLES);
-    this.n = 0;
-    this.onFrame = onFrame;
-  }
-  push(input, mute) {
-    // pos indexes the virtual stream [prev, ...input]
-    while (this.pos < input.length) {
-      const i = Math.floor(this.pos);
-      const f = this.pos - i;
-      const a = i === 0 ? this.prev : input[i - 1];
-      const b = input[i];
-      let v = mute ? 0 : a + (b - a) * f;
-      v = Math.max(-1, Math.min(1, v));
-      this.frame[this.n++] = v < 0 ? v * 0x8000 : v * 0x7fff;
-      if (this.n === FRAME_SAMPLES) {
-        this.onFrame(this.frame.buffer.slice(0));
-        this.n = 0;
-      }
-      this.pos += this.step;
-    }
-    this.pos -= input.length;
-    this.prev = input[input.length - 1];
-  }
 }
 
 function sendFrame(buf) {
