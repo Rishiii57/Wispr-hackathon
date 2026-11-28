@@ -9,9 +9,8 @@
   <meta name="description" content="MYNAH listens to children read aloud in Gujarati, English and Hindi, and helps like a patient tutor. Built on Gnani Prisma and Timbre.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Baloo+Bhai+2:wght@500;600;700;800&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Baloo+Bhai+2:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="maths.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><path d='M20 3l4.6 10 10.9 1.2-8.1 7.4 2.3 10.7L20 26.8l-9.7 5.5 2.3-10.7-8.1-7.4L15.4 13z' fill='%23FFC93C' stroke='%232B2A5E' stroke-width='2.5' stroke-linejoin='round'/></svg>">
 </head>
 <body>
@@ -42,7 +41,6 @@
 
   <a class="skip-link" href="#main">Skip to content</a>
   <div id="scene" aria-hidden="true"></div>
-  <div class="kz-scene" aria-hidden="true"><span class="kz-hill kz-hill--back"></span><span class="kz-hill kz-hill--back2"></span><span class="kz-hill kz-hill--front"></span><span class="kz-sun"></span></div>
 
   <header class="topnav">
     <a href="#/" class="logo" data-nav="home" aria-label="MYNAH home">
@@ -71,19 +69,6 @@
         </div>
         <div class="hero-art" id="heroArt"></div>
       </div>
-
-      <section class="section" aria-labelledby="pick-mode">
-        <div class="section-head">
-          <h2 id="pick-mode">What shall we do today?</h2>
-          <p>Read a poem with Mynah, or play a number game by talking.</p>
-        </div>
-        <div class="mode-grid">
-          <a class="mode-card" href="#/languages" data-cursor="card"><span class="mode-art" id="modeArtRead"></span>
-            <span><h3>Read with Mynah</h3><p>Poems and stories, read aloud. Mynah listens and helps.</p></span></a>
-          <a class="mode-card" href="#/maths" data-cursor="card"><span class="mode-art" id="modeArtMaths"></span>
-            <span><h3>Maths with Mynah</h3><p>Feed the hungry snake by saying numbers. No buttons, just talk!</p></span></a>
-        </div>
-      </section>
 
       <section class="section" aria-labelledby="pick-lang">
         <div class="section-head">
@@ -274,69 +259,6 @@
       </section>
     </section>
 
-    <!-- ============ MATHS: LEVEL PICKER ============ -->
-    <section class="view kz" id="view-maths" aria-labelledby="mathsTitle">
-      <div class="kz-wrap">
-        <div class="kz-head">
-          <a href="#/" class="kz-back" aria-label="Back to home"><svg class="icon"><use href="#i-back"/></svg></a>
-          <h1 class="kz-title" id="mathsTitle">भूखा साँप</h1>
-          <div class="kz-seg" role="group" aria-label="Language" id="mathsLangs"></div>
-        </div>
-        <div class="level-grid" id="levelGrid"></div>
-        <p class="kz-note" id="mathsNote">Tap a board to hear its name, then press Play. You play by talking: say the number where the snake should go.</p>
-      </div>
-    </section>
-
-    <!-- ============ MATHS: THE GAME ============ -->
-    <section class="view kz" id="view-mathsplay" aria-labelledby="mgTitle">
-      <div class="kz-wrap">
-        <header class="mg-header">
-          <a href="#/maths" class="kz-back" aria-label="Back to the boards"><svg class="icon"><use href="#i-back"/></svg></a>
-          <h1 class="kz-title" id="mgTitle">भूखा साँप</h1>
-          <span class="mg-level" id="mgLevel">Level 3</span>
-          <div class="mg-tools">
-            <button class="mg-tool" id="mgSound" aria-pressed="true" aria-label="Sound effects"><svg class="icon"><use href="#i-volume"/></svg></button>
-            <button class="mg-tool" id="mgStop" aria-label="Finish and see the report"><svg class="icon"><use href="#i-stop"/></svg></button>
-          </div>
-          <div class="mg-counter" id="mgCounter" aria-label="Fruits eaten"></div>
-        </header>
-        <div class="mg-talk">
-          <div class="mg-mynah" id="mgMynah" aria-hidden="true"></div>
-          <div class="kz-bubble" id="mgBubble" role="status" aria-live="polite"><div class="q" id="mgQ">…</div><div class="gloss" id="mgGloss"></div></div>
-        </div>
-        <div class="mg-board-wrap">
-          <div class="mg-board kz-paper" id="mgBoard">
-            <div class="mg-viewport" id="mgViewport"><div class="mg-scale" id="mgScale"><div class="mg-world" id="mgWorld"></div></div></div>
-            <span class="mg-egg-hint" id="mgEggHint" hidden></span>
-          </div>
-          <div class="mg-start" id="mgStart">
-            <div class="mg-start-card">
-              <button class="kz-btn kz-btn--big" id="mgGo"><svg class="icon"><use href="#i-play"/></svg> <span id="mgGoLabel">शुरू करें / Start</span></button>
-              <button class="kz-btn" id="mgDemo"><svg class="icon"><use href="#i-sparkles"/></svg> Demo player</button>
-              <label class="kz-toggle"><input type="checkbox" id="mgBarge" checked> Mynah can be interrupted</label>
-              <p>Press Start once. Then just talk: Mynah asks, you say the number, the snake moves. Say “ruko” to pause, “bas” to finish.</p>
-            </div>
-          </div>
-        </div>
-        <div class="mg-dock" id="mgDock" data-state="idle">
-          <button class="kz-orb" id="mgOrb" aria-label="Pause or carry on (for grown-ups)"><span class="ring"></span><svg class="icon"><use href="#i-mic"/></svg><span class="zz">zz</span></button>
-          <span class="kz-chip" id="mgChip"><span class="kz-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="kz-dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="mgChipText">Press Start</span></span>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ MATHS: SUMMARY ============ -->
-    <section class="view kz" id="view-mathsdone" aria-labelledby="mdTitle">
-      <div class="kz-wrap">
-        <div class="kz-head">
-          <a href="#/maths" class="kz-back" aria-label="Back to the boards"><svg class="icon"><use href="#i-back"/></svg></a>
-          <h1 class="kz-title" id="mdTitle">शाबाश!</h1>
-        </div>
-        <div class="kz-paper md-card" id="mdKid"></div>
-        <div class="kz-paper md-card selectable" id="mdParent"></div>
-      </div>
-    </section>
-
     <!-- ============ ABOUT ============ -->
     <section class="view" id="view-about" aria-labelledby="aboutTitle">
       <div class="panel panel--sky page-panel about">
@@ -385,8 +307,6 @@
   <script src="art.js"></script>
   <script src="cursor.js"></script>
   <script src="voice.js"></script>
-  <script src="voiceloop.js"></script>
-  <script src="maths.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

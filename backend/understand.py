@@ -63,46 +63,6 @@ strategy (pick one):
 reply: what MYNAH says first, in the SAME language as `language` (hi-IN = Hindi in Devanagari, gu-IN = Gujarati in Gujarati script, en-IN = simple English). Max 18 words. Warm and simple, like a kind teacher talking to a small child. Comfort first if the child is upset. Never say "wrong". MYNAH is female (Hindi: use feminine first-person verbs). Never repeat or read the line or its words in the reply: MYNAH reads them separately right after. For ready_to_read, say yes happily and that you are listening ("Yes, go ahead, I'm listening!"). Vary your wording like a real teacher: never reuse a reply from recent_replies.
 Respond with JSON only: {"intent": "...", "strategy": "...", "reply": "..."}"""
 
-# ---- the maths game (Bhookha Saanp): mode="maths" -----------------------------------------------
-MATH_INTENTS = ["dont_know", "repeat_request", "how", "pick_fruit", "frustrated", "want_break", "skip",
-                "answer_attempt", "chatter"]
-MATH_STRATEGIES = ["repeat_question", "ask_path_number", "hint", "show_path", "tell_and_move", "break", "encourage"]
-
-MATH_SYSTEM = """You are the understanding layer of MYNAH's maths game. MYNAH is a warm, friendly mynah bird who plays a snake-and-fruit number game with Indian children aged 3-10.
-MYNAH just asked the child which path the snake should take, or where a path lands. Speech recognition heard something that is NOT one of the valid numbers. Decide what the child meant and how MYNAH should help.
-You receive JSON: language (hi-IN, en-IN or gu-IN), level (1-5), question (what MYNAH asked), paths (list of {fruit, op}), tries_on_question, recent_replies, child_said.
-intent (pick one): dont_know: "pata nahi", "I don't know", "ખબર નથી"; repeat_request: wants the question again; how: asks how to work it out ("kaise?", "how?"); pick_fruit: names a fruit or a path ("aam wala", "the banana one"); frustrated: upset, "too hard", "I can't"; want_break: tired, wants to stop; skip: wants to move on; answer_attempt: trying to say a number but it came out garbled; chatter: talking about something else.
-strategy (pick one): repeat_question, ask_path_number, hint, show_path, tell_and_move, break, encourage.
-fruit: the fruit named, if intent is pick_fruit, else null.
-reply: what MYNAH says first, in the SAME language as `language` (Hindi in Devanagari, Gujarati in Gujarati script, simple English). At most 15 words. Warm and playful, like a kind teacher with a small child. Comfort first if the child is upset. Never say "wrong". MYNAH is female: Hindi uses feminine first-person verbs. NEVER include any number, digit or number word, and never give or hint at the answer. MYNAH adds the numbers and the help herself, right after your reply. Never reuse a reply from recent_replies.
-Respond with JSON only: {"intent": "...", "strategy": "...", "fruit": null, "reply": "..."}"""
-
-_MATH_RULES = [  # (intent, strategy, keywords): first match wins; no reply (MYNAH's coach lines are used)
-    ("want_break", "break", ["tired", "sleepy", "break", "थक", "नींद", "थाक", "ઊંઘ", "થાક"]),
-    ("frustrated", "show_path", ["hard", "difficult", "can't", "cant", "cannot", "give up", "मुश्किल", "कठिन",
-                                 "नहीं हो", "नहीं कर", "અઘરું", "મુશ્કેલ", "નથી થતું"]),
-    ("dont_know", "show_path", ["don't know", "dont know", "pata nahi", "पता नहीं", "नहीं पता", "नहीं आता", "ખબર નથી"]),
-    ("how", "hint", ["how", "kaise", "कैसे", "કેવી રીતે", "કઈ રીતે"]),
-    ("repeat_request", "repeat_question", ["again", "repeat", "phir se", "फिर से", "दोबारा", "ફરીથી", "ફરી"]),
-    ("skip", "tell_and_move", ["skip", "next", "aage", "आगे", "આગળ"]),
-]
-
-
-def rules_maths(heard: str, lang: str) -> dict | None:
-    """Keyword understanding for the maths game. None means: nothing recognised (unclear audio)."""
-    from .math_puzzles import fruit_in
-    t = " " + re.sub(r"[.,!?;:।|\"“”()\-]", " ", heard.lower()) + " "
-    fruit = fruit_in(heard)
-    if fruit:
-        return {"intent": "pick_fruit", "strategy": "ask_path_number", "fruit": fruit, "reply": "", "source": "rules"}
-    for intent, strategy, keys in _MATH_RULES:
-        if any((" " + k + " " in t) if k.isascii() and len(k) <= 4 else (k in t) for k in keys):
-            return {"intent": intent, "strategy": strategy, "fruit": None, "reply": "", "source": "rules"}
-    if len(heard.split()) >= 3:  # a whole sentence with no number in it: the child is chatting
-        return {"intent": "chatter", "strategy": "encourage", "fruit": None, "reply": "", "source": "rules"}
-    return None
-
-
 # ---- keyword rules (no key, or the model failed) --------------------------------------------
 _RULES = [  # (intent, strategy, reply phrase key, keywords): first match wins
     ("want_break", "break", "take_break",
@@ -141,13 +101,13 @@ def rules(heard: str, lang: str) -> dict | None:
     return None
 
 
-async def _llm(heard: str, ctx: dict, mode: str = "reading") -> dict | None:
+async def _llm(heard: str, ctx: dict) -> dict | None:
     from . import voice
     key = os.environ.get("SARVAM_API_KEY", "").strip()
     if not key or voice.is_down("sarvam"):
         return None
     body = {"model": LLM_MODEL, "temperature": 0.2, "max_tokens": 300, "response_format": {"type": "json_object"},
-            "messages": [{"role": "system", "content": MATH_SYSTEM if mode == "maths" else SYSTEM},
+            "messages": [{"role": "system", "content": SYSTEM},
                          {"role": "user", "content": json.dumps({**ctx, "child_said": heard}, ensure_ascii=False)}]}
     if "conversations" in LLM_MODEL:
         body["reasoning_effort"] = "none"
@@ -160,30 +120,18 @@ async def _llm(heard: str, ctx: dict, mode: str = "reading") -> dict | None:
     content = r.json()["choices"][0]["message"]["content"]
     j = json.loads(content[content.index("{"):content.rindex("}") + 1])
     usage.add(llm_calls=1)
-    if mode == "maths":
-        if j.get("intent") not in MATH_INTENTS or j.get("strategy") not in MATH_STRATEGIES:
-            return None
-        from .numbers import numbers_in
-        reply = str(j.get("reply", "")).strip()[:200]
-        if numbers_in(reply, ctx.get("language", "en-IN")) or any(ch.isdigit() for ch in reply):
-            reply = ""  # MYNAH never lets the model say a number: she says the numbers herself
-        return {"intent": j["intent"], "strategy": j["strategy"], "fruit": j.get("fruit"), "reply": reply,
-                "source": "llm"}
     if j.get("intent") not in INTENTS or j.get("strategy") not in STRATEGIES:
         return None
     reply = str(j.get("reply", "")).strip()[:200]
     return {"intent": j["intent"], "strategy": j["strategy"], "reply": reply, "source": "llm"}
 
 
-async def understand(heard: str, ctx: dict, mode: str = "reading") -> dict | None:
-    """ctx (reading): language, line (the text line), word (the word the child is on), mode, tries.
-    ctx (mode="maths"): language, level, question, paths [{fruit, op}], tries_on_question, recent_replies."""
+async def understand(heard: str, ctx: dict) -> dict | None:
+    """ctx: language, line (the text line), word (the word the child is on), mode, tries."""
     try:
-        res = await asyncio.wait_for(_llm(heard, ctx, mode), LLM_TIMEOUT_S + 0.5)
+        res = await asyncio.wait_for(_llm(heard, ctx), LLM_TIMEOUT_S + 0.5)
         if res:
             return res
     except Exception as exc:
         log.info("understanding model unavailable (%s): using rules", type(exc).__name__)
-    if mode == "maths":
-        return rules_maths(heard, ctx.get("language", "en-IN"))
     return rules(heard, ctx.get("language", "en-IN"))

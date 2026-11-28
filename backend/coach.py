@@ -221,17 +221,15 @@ def all_lines():
 class Coach:
     """Picks a wording for a situation: every wording once before any repeats, never twice in a row."""
 
-    def __init__(self, lang: str, seed: int = 0, lines: dict | None = None, situations: dict | None = None):
-        self.lines = lines or LINES  # another lines table (the maths game's) works the same way
-        self.situations = situations or SITUATIONS
-        self.lang = lang if lang in self.lines else "en-IN"
+    def __init__(self, lang: str, seed: int = 0):
+        self.lang = lang if lang in LINES else "en-IN"
         self.rng = random.Random(seed)
         self.bags: dict[str, list[int]] = {}
         self.last: dict[str, int] = {}
         self.said: list[str] = []  # situations spoken, in order (for logs and tests)
 
     def part(self, situation: str) -> tuple:
-        n = len(self.lines[self.lang][situation])
+        n = len(LINES[self.lang][situation])
         bag = self.bags.get(situation)
         if not bag:
             bag = list(range(n))
